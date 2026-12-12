@@ -81,7 +81,7 @@
   },
   "devDependencies": {
     "@mikro-orm/core": "^6.6.17",
-    "@mikro-orm/sqlite": "^6.6.17",
+    "@mikro-orm/sqlite": "^7.2.13",
     "@types/node": "^26.6.5",
     "@vitest/coverage-v8": "^5.0.4",
     "drizzle-kit": "^0.31.11",
