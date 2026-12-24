@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 🏷️ [2.3.2] - 2026-12-25
+
+Maintenance release. No flags, defaults, or diagram output changed, so `--check` reports no drift.
+
+### 🔧 Changed
+
+- **The published bundle is now built with `tsup` 9**, up from 8.
+  ([0b47abe](https://github.com/NaufalK25/orm2erd/commit/0b47abe))
+- **CI now type-checks and builds every pull request**, so a broken build is caught before release.
+  ([504d886](https://github.com/NaufalK25/orm2erd/commit/504d886))
+- **Imports are now sorted by lint, and the codebase uses a shared Prettier config.** This touches
+  most source files but only their formatting and import order.
+  ([88f1ef9](https://github.com/NaufalK25/orm2erd/commit/88f1ef9)), ([9fa51eb](https://github.com/NaufalK25/orm2erd/commit/9fa51eb))
+
 ## 🏷️ [2.3.1] - 2026-11-16
 
 ### 💊 Fixed
