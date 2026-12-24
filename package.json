@@ -86,6 +86,7 @@
     "@vitest/coverage-v8": "^5.0.4",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
+    "eslint-plugin-simple-import-sort": "^14.0.0",
     "mongoose": "^9.11.2",
     "oxlint": "^1.87.0",
     "prettier": "^3.9.10",
