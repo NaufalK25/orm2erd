@@ -1,10 +1,10 @@
-import { defineConfig } from "tsup";
+import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: { cli: "src/cli.ts", index: "src/index.ts" },
-  format: ["esm"],
-  target: "node24",
-  outDir: "dist",
+  entry: { cli: 'src/cli.ts', index: 'src/index.ts' },
+  format: ['esm'],
+  target: 'node24',
+  outDir: 'dist',
   clean: true,
   splitting: false,
   sourcemap: false,
@@ -19,5 +19,5 @@ export default defineConfig({
   // Keep as a real dependency instead of bundling: it resolves its own
   // engine binaries/wasm assets relative to its installed location, which
   // breaks if esbuild inlines it into dist/cli.js.
-  external: ["@prisma/internals"],
+  external: ['@prisma/internals'],
 });

@@ -1,69 +1,54 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { createRequire } from "node:module";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { tsImport } from "tsx/esm/api";
-import type { ORMAdapter, ResolvedEntry } from "../types";
-import { loadDotEnvFiles } from "../../core/dotenv";
-import { importTarget } from "../../core/target-import";
-import { looksLikeMongooseSchemaSource } from "./schema-source";
-import type {
-  MongooseModel,
-  MongooseModule,
-  MongooseSchemaType,
-  MongooseSchemaTypeOptions,
-  RefSide,
-} from "./types";
-import type {
-  CanonicalType,
-  Entity,
-  ERDModel,
-  Field,
-  Index,
-  Relation,
-} from "../../core/model";
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import { tsImport } from 'tsx/esm/api';
+
+import { loadDotEnvFiles } from '../../core/dotenv';
+import type { CanonicalType, Entity, ERDModel, Field, Index, Relation } from '../../core/model';
+import { importTarget } from '../../core/target-import';
+import type { ORMAdapter, ResolvedEntry } from '../types';
+import { looksLikeMongooseSchemaSource } from './schema-source';
+import type { MongooseModel, MongooseModule, MongooseSchemaType, MongooseSchemaTypeOptions, RefSide } from './types';
 
 const MONGOOSE_TYPE_TO_CANONICAL: Record<string, CanonicalType> = {
-  String: "string",
-  Number: "float",
-  Double: "float",
-  Int32: "int",
-  Boolean: "boolean",
-  Date: "datetime",
+  String: 'string',
+  Number: 'float',
+  Double: 'float',
+  Int32: 'int',
+  Boolean: 'boolean',
+  Date: 'datetime',
   // Casing changed between majors: "ObjectID" through mongoose 6.x,
   // "ObjectId" from 7.x on. Support both rather than pinning to one.
-  ObjectID: "string",
-  ObjectId: "string",
-  Decimal128: "decimal",
-  Buffer: "bytes",
-  Map: "json",
-  UUID: "string",
-  BigInt: "bigint",
-  Embedded: "json",
-  DocumentArrayElement: "json",
-  Mixed: "unknown",
-  Union: "unknown",
+  ObjectID: 'string',
+  ObjectId: 'string',
+  Decimal128: 'decimal',
+  Buffer: 'bytes',
+  Map: 'json',
+  UUID: 'string',
+  BigInt: 'bigint',
+  Embedded: 'json',
+  DocumentArrayElement: 'json',
+  Mixed: 'unknown',
+  Union: 'unknown',
 };
 
 function toCanonicalType(instance: string): CanonicalType {
-  return MONGOOSE_TYPE_TO_CANONICAL[instance] ?? "unknown";
+  return MONGOOSE_TYPE_TO_CANONICAL[instance] ?? 'unknown';
 }
 
 function elementType(path: MongooseSchemaType): MongooseSchemaType {
-  return path.instance === "Array"
-    ? (path.caster ?? path.embeddedSchemaType ?? path)
-    : path;
+  return path.instance === 'Array' ? (path.caster ?? path.embeddedSchemaType ?? path) : path;
 }
 
 // Map's value-type placeholder ("someMap.$*") isn't a real document field:
 // it describes what's stored inside the Map, not a path of its own.
 function isSyntheticPath(fieldName: string): boolean {
-  return fieldName.endsWith(".$*");
+  return fieldName.endsWith('.$*');
 }
 
-function resolveEnumValues(
-  rawEnum: MongooseSchemaTypeOptions["enum"],
-): string[] | undefined {
+function resolveEnumValues(rawEnum: MongooseSchemaTypeOptions['enum']): string[] | undefined {
   const values = Array.isArray(rawEnum) ? rawEnum : rawEnum?.values;
   return values && values.length > 0 ? values : undefined;
 }
@@ -72,17 +57,17 @@ function resolveDefaultValue(value: unknown): string | undefined {
   if (value === undefined) return undefined;
   // "()" signals a computed default (e.g. Date.now) rather than a literal
   // value: same convention as the Sequelize adapter's sentinel DataTypes.
-  if (typeof value === "function") return `${value.name || "(function)"}()`;
-  if (typeof value === "object" && value !== null) return JSON.stringify(value);
+  if (typeof value === 'function') return `${value.name || '(function)'}()`;
+  if (typeof value === 'object' && value !== null) return JSON.stringify(value);
   return String(value);
 }
 
 function looksLikeMongooseModule(value: unknown): value is MongooseModule {
   return (
-    typeof value === "object" &&
+    typeof value === 'object' &&
     value !== null &&
-    typeof (value as MongooseModule).models === "object" &&
-    typeof (value as MongooseModule).set === "function"
+    typeof (value as MongooseModule).models === 'object' &&
+    typeof (value as MongooseModule).set === 'function'
   );
 }
 
@@ -90,12 +75,11 @@ async function loadTargetMongoose(fromPath: string): Promise<MongooseModule> {
   const targetRequire = createRequire(fromPath);
   let resolvedPath: string;
   try {
-    resolvedPath = targetRequire.resolve("mongoose");
+    resolvedPath = targetRequire.resolve('mongoose');
   } catch (err) {
-    throw new Error(
-      `Could not resolve "mongoose" from "${fromPath}". Is it installed in the target project?`,
-      { cause: err },
-    );
+    throw new Error(`Could not resolve "mongoose" from "${fromPath}". Is it installed in the target project?`, {
+      cause: err,
+    });
   }
 
   // Importing this exact resolved path (rather than a bare "mongoose"
@@ -110,15 +94,7 @@ async function loadTargetMongoose(fromPath: string): Promise<MongooseModule> {
   return candidate;
 }
 
-const EXCLUDED_DIR_NAMES = new Set([
-  "node_modules",
-  "dist",
-  "build",
-  "coverage",
-  ".git",
-  ".next",
-  ".turbo",
-]);
+const EXCLUDED_DIR_NAMES = new Set(['node_modules', 'dist', 'build', 'coverage', '.git', '.next', '.turbo']);
 const SOURCE_FILE_PATTERN = /\.(m|c)?[jt]s$/;
 const TEST_FILE_PATTERN = /\.(test|spec)\.[jt]s$/;
 // Safety valve for pathological directories.
@@ -149,23 +125,18 @@ function collectSourceFiles(dir: string): string[] {
 
     for (const entry of entries) {
       if (entry.isDirectory()) {
-        if (
-          !EXCLUDED_DIR_NAMES.has(entry.name) &&
-          !entry.name.startsWith(".")
-        ) {
+        if (!EXCLUDED_DIR_NAMES.has(entry.name) && !entry.name.startsWith('.')) {
           stack.push(join(current, entry.name));
         }
         continue;
       }
       if (!entry.isFile() || !SOURCE_FILE_PATTERN.test(entry.name)) continue;
-      if (entry.name.endsWith(".d.ts") || TEST_FILE_PATTERN.test(entry.name))
-        continue;
+      if (entry.name.endsWith('.d.ts') || TEST_FILE_PATTERN.test(entry.name)) continue;
 
       const filePath = join(current, entry.name);
       try {
         if (statSync(filePath).size > MAX_FILE_SIZE_BYTES) continue;
-        if (!looksLikeMongooseSchemaSource(readFileSync(filePath, "utf-8")))
-          continue;
+        if (!looksLikeMongooseSchemaSource(readFileSync(filePath, 'utf-8'))) continue;
       } catch {
         continue;
       }
@@ -177,27 +148,21 @@ function collectSourceFiles(dir: string): string[] {
   return files;
 }
 
-function buildField(
-  modelName: string,
-  fieldName: string,
-  path: MongooseSchemaType,
-): Field {
-  const isList = path.instance === "Array";
+function buildField(modelName: string, fieldName: string, path: MongooseSchemaType): Field {
+  const isList = path.instance === 'Array';
   const effective = elementType(path);
   const enumValues = resolveEnumValues(effective.options?.enum);
 
   return {
     name: fieldName,
-    type: enumValues ? "enum" : toCanonicalType(effective.instance),
-    nativeType: enumValues
-      ? `enum_${modelName}_${fieldName}`
-      : effective.instance,
+    type: enumValues ? 'enum' : toCanonicalType(effective.instance),
+    nativeType: enumValues ? `enum_${modelName}_${fieldName}` : effective.instance,
     isList,
-    isPrimaryKey: fieldName === "_id",
+    isPrimaryKey: fieldName === '_id',
     isForeignKey: Boolean(effective.options?.ref),
     // Mongoose always requires _id unless a schema opts out with `_id: false`.
     // That opt-out is rare enough to skip supporting for now.
-    isNullable: fieldName === "_id" ? false : !path.isRequired,
+    isNullable: fieldName === '_id' ? false : !path.isRequired,
     isUnique: Boolean(path.options?.unique),
     defaultValue: resolveDefaultValue(path.options?.default),
     enumValues,
@@ -207,14 +172,12 @@ function buildField(
 // Compound `unique` indexes: the only multi-column grouping Mongoose
 // expresses (single-field `unique` stays on the path). No composite PK
 // concept exists: `_id` is always the single primary key.
-function extractCompositeUniques(
-  schema: MongooseModel["schema"],
-): string[][] | undefined {
+function extractCompositeUniques(schema: MongooseModel['schema']): string[][] | undefined {
   const uniques = schema
     .indexes()
     .filter(([, options]) => options?.unique)
     .map(([fields]) => Object.keys(fields))
-    .filter((fields) => fields.length > 1);
+    .filter(fields => fields.length > 1);
   return uniques.length > 0 ? uniques : undefined;
 }
 
@@ -222,7 +185,7 @@ function extractCompositeUniques(
 // already carried via extractCompositeUniques/the path's own isUnique flag.
 // Covers both explicit `schema.index(...)` calls and a path-level
 // `{ index: true }` option, since both show up in `schema.indexes()`.
-function extractIndexes(schema: MongooseModel["schema"]): Index[] | undefined {
+function extractIndexes(schema: MongooseModel['schema']): Index[] | undefined {
   const indexes = schema
     .indexes()
     .filter(([, options]) => !options?.unique)
@@ -236,16 +199,13 @@ function extractIndexes(schema: MongooseModel["schema"]): Index[] | undefined {
 function buildEntity(name: string, model: MongooseModel): Entity {
   return {
     name,
-    tableName:
-      model.collection.name !== name ? model.collection.name : undefined,
+    tableName: model.collection.name !== name ? model.collection.name : undefined,
     uniques: extractCompositeUniques(model.schema),
     indexes: extractIndexes(model.schema),
     fields: Object.entries(model.schema.paths)
       // __v is Mongoose's own bookkeeping column, not modeled data: every
       // document gets one, so surfacing it would just add noise to every entity.
-      .filter(
-        ([fieldName]) => fieldName !== "__v" && !isSyntheticPath(fieldName),
-      )
+      .filter(([fieldName]) => fieldName !== '__v' && !isSyntheticPath(fieldName))
       .map(([fieldName, path]) => buildField(name, fieldName, path)),
   };
 }
@@ -255,7 +215,7 @@ function collectRefSides(models: Record<string, MongooseModel>): RefSide[] {
   for (const [modelName, model] of Object.entries(models)) {
     for (const [fieldName, path] of Object.entries(model.schema.paths)) {
       if (isSyntheticPath(fieldName)) continue;
-      const isList = path.instance === "Array";
+      const isList = path.instance === 'Array';
       const effective = elementType(path);
       const ref = effective.options?.ref;
       if (!ref) continue;
@@ -286,9 +246,9 @@ function buildPairedRelation(a: RefSide, b: RefSide): Relation {
     return {
       from: listSide.modelName,
       to: singularSide.modelName,
-      type: "1-n",
+      type: '1-n',
       fieldName: listSide.fieldName,
-      fromColumn: "_id",
+      fromColumn: '_id',
       toColumn: singularSide.fieldName,
       isFromOptional: !singularSide.isRequired,
     };
@@ -304,7 +264,7 @@ function buildPairedRelation(a: RefSide, b: RefSide): Relation {
     return {
       from: from.modelName,
       to: to.modelName,
-      type: "n-n",
+      type: 'n-n',
       fieldName: from.fieldName,
     };
   }
@@ -318,9 +278,9 @@ function buildPairedRelation(a: RefSide, b: RefSide): Relation {
   return {
     from: to.modelName,
     to: from.modelName,
-    type: "1-1",
+    type: '1-1',
     fieldName: to.fieldName,
-    fromColumn: "_id",
+    fromColumn: '_id',
     toColumn: from.fieldName,
     isFromOptional: !from.isRequired,
   };
@@ -333,7 +293,7 @@ function buildStandaloneRelation(side: RefSide): Relation {
     return {
       from: side.modelName,
       to: side.relatedModel,
-      type: "1-n",
+      type: '1-n',
       fieldName: side.fieldName,
     };
   }
@@ -344,9 +304,9 @@ function buildStandaloneRelation(side: RefSide): Relation {
     return {
       from: side.relatedModel,
       to: side.modelName,
-      type: "1-1",
+      type: '1-1',
       fieldName: side.fieldName,
-      fromColumn: "_id",
+      fromColumn: '_id',
       toColumn: side.fieldName,
       isFromOptional: !side.isRequired,
     };
@@ -358,9 +318,9 @@ function buildStandaloneRelation(side: RefSide): Relation {
   return {
     from: side.relatedModel,
     to: side.modelName,
-    type: "1-n",
+    type: '1-n',
     fieldName: side.fieldName,
-    fromColumn: "_id",
+    fromColumn: '_id',
     toColumn: side.fieldName,
     isFromOptional: !side.isRequired,
   };
@@ -369,7 +329,7 @@ function buildStandaloneRelation(side: RefSide): Relation {
 function buildRelations(models: Record<string, MongooseModel>): Relation[] {
   const sidesByPairKey = new Map<string, RefSide[]>();
   for (const side of collectRefSides(models)) {
-    const key = [side.modelName, side.relatedModel].toSorted().join("::");
+    const key = [side.modelName, side.relatedModel].toSorted().join('::');
     const group = sidesByPairKey.get(key) ?? [];
     group.push(side);
     sidesByPairKey.set(key, group);
@@ -400,16 +360,14 @@ function buildRelations(models: Record<string, MongooseModel>): Relation[] {
 }
 
 export const mongooseAdapter: ORMAdapter = {
-  name: "mongoose",
+  name: 'mongoose',
 
   async resolveEntry(input, cwd) {
     const absoluteInput = resolve(cwd, input);
     try {
       const stat = statSync(absoluteInput);
       if (!stat.isFile() && !stat.isDirectory()) {
-        throw new Error(
-          `"${absoluteInput}" is neither a file nor a directory.`,
-        );
+        throw new Error(`"${absoluteInput}" is neither a file nor a directory.`);
       }
       return { path: absoluteInput };
     } catch (err) {
@@ -424,9 +382,7 @@ export const mongooseAdapter: ORMAdapter = {
     loadDotEnvFiles();
 
     const stat = statSync(entry.path);
-    const filesToImport = stat.isDirectory()
-      ? collectSourceFiles(entry.path)
-      : [entry.path];
+    const filesToImport = stat.isDirectory() ? collectSourceFiles(entry.path) : [entry.path];
 
     if (filesToImport.length === 0) {
       throw new Error(`No .ts/.js files found under "${entry.path}".`);
@@ -436,7 +392,7 @@ export const mongooseAdapter: ORMAdapter = {
     // Directory-wide import is best-effort: a colliding model name (e.g.
     // from a test fixture that slipped past collectSourceFiles) shouldn't
     // abort the whole extraction.
-    mongoose.set("overwriteModels", true);
+    mongoose.set('overwriteModels', true);
 
     for (const file of filesToImport) {
       try {
@@ -449,14 +405,10 @@ export const mongooseAdapter: ORMAdapter = {
 
     const modelNames = Object.keys(mongoose.models);
     if (modelNames.length === 0) {
-      throw new Error(
-        `No mongoose models were registered after importing "${entry.path}".`,
-      );
+      throw new Error(`No mongoose models were registered after importing "${entry.path}".`);
     }
 
-    const entities = modelNames.map((name) =>
-      buildEntity(name, mongoose.models[name]),
-    );
+    const entities = modelNames.map(name => buildEntity(name, mongoose.models[name]));
     const relations = buildRelations(mongoose.models);
 
     return { entities, relations };

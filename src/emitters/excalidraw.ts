@@ -1,8 +1,8 @@
-import type { Entity, Field } from "../core/model";
-import type { Emitter } from "./types";
-import type { TypeMode } from "../core/format";
-import { resolveRelationLabel } from "./label";
-import { buildNameResolver, type NameResolver } from "./names";
+import type { TypeMode } from '../core/format';
+import type { Entity, Field } from '../core/model';
+import { resolveRelationLabel } from './label';
+import { buildNameResolver, type NameResolver } from './names';
+import type { Emitter } from './types';
 
 // Excalidraw has no table shape, so each entity is orm2erd's own convention:
 // a `frame` (name as header), a `rectangle` per row, two `text`s per row (see
@@ -23,16 +23,16 @@ const CHAR_W = FONT_SIZE * 0.52;
 const TEXT_H = Math.round(FONT_SIZE * 1.25);
 const TEXT_PAD = Math.round((ROW_H - TEXT_H) / 2);
 
-const STROKE = "#1e1e1e";
+const STROKE = '#1e1e1e';
 // The only PK emphasis this format can express: text elements have no bold/
 // italic/underline flag at all (§1), so the row's fill carries it.
-const PK_BG = "#e9ecef";
+const PK_BG = '#e9ecef';
 
 const textWidth = (text: string): number => Math.round(text.length * CHAR_W);
 
 function typeLabelFor(field: Field, typeMode: TypeMode): string {
-  const base = typeMode === "native" ? field.nativeType : field.type;
-  return `${base.toUpperCase()}${field.isList ? "[]" : ""}`;
+  const base = typeMode === 'native' ? field.nativeType : field.type;
+  return `${base.toUpperCase()}${field.isList ? '[]' : ''}`;
 }
 
 /**
@@ -40,25 +40,17 @@ function typeLabelFor(field: Field, typeMode: TypeMode): string {
  * type/nullability/default/description, so they're crammed into the row's
  * name text the same way the draw.io emitter crams them into the name cell.
  */
-function fieldTextFor(
-  field: Field,
-  names: NameResolver,
-  typeMode: TypeMode,
-): string {
-  const parts = [
-    names.fieldId(field),
-    typeLabelFor(field, typeMode),
-    field.isNullable ? "NULL" : "NOT NULL",
-  ];
-  if (field.isUnique) parts.push("UNIQUE");
+function fieldTextFor(field: Field, names: NameResolver, typeMode: TypeMode): string {
+  const parts = [names.fieldId(field), typeLabelFor(field, typeMode), field.isNullable ? 'NULL' : 'NOT NULL'];
+  if (field.isUnique) parts.push('UNIQUE');
   if (field.enumValues && field.enumValues.length > 0) {
-    parts.push(`[${field.enumValues.join("|")}]`);
+    parts.push(`[${field.enumValues.join('|')}]`);
   }
   if (field.defaultValue) parts.push(`DEFAULT ${field.defaultValue}`);
   const alias = names.fieldAlias(field);
   if (alias) parts.push(`(${alias})`);
   if (field.description) parts.push(`· ${field.description}`);
-  return parts.join(" ");
+  return parts.join(' ');
 }
 
 interface Row {
@@ -70,19 +62,12 @@ interface Row {
   fieldName?: string;
 }
 
-function buildRows(
-  entity: Entity,
-  names: NameResolver,
-  typeMode: TypeMode,
-): Row[] {
+function buildRows(entity: Entity, names: NameResolver, typeMode: TypeMode): Row[] {
   let fkIndex = 0;
-  const rows: Row[] = entity.fields.map((field) => {
-    const marker = [
-      field.isPrimaryKey && "PK",
-      field.isForeignKey && `FK${++fkIndex}`,
-    ]
+  const rows: Row[] = entity.fields.map(field => {
+    const marker = [field.isPrimaryKey && 'PK', field.isForeignKey && `FK${++fkIndex}`]
       .filter((m): m is string => Boolean(m))
-      .join(", ");
+      .join(', ');
     return {
       marker,
       text: fieldTextFor(field, names, typeMode),
@@ -96,19 +81,17 @@ function buildRows(
   // trailing rows can never be hit as an endpoint.
   for (const group of entity.uniques ?? []) {
     rows.push({
-      marker: "",
+      marker: '',
       isPk: false,
-      text: `UNIQUE (${group.map((f) => names.fieldIdByName(entity, f)).join(", ")})`,
+      text: `UNIQUE (${group.map(f => names.fieldIdByName(entity, f)).join(', ')})`,
     });
   }
   for (const index of entity.indexes ?? []) {
-    const cols = index.fields
-      .map((f) => names.fieldIdByName(entity, f))
-      .join(", ");
+    const cols = index.fields.map(f => names.fieldIdByName(entity, f)).join(', ');
     rows.push({
-      marker: "",
+      marker: '',
       isPk: false,
-      text: `${index.isUnique ? "UNIQUE INDEX" : "INDEX"}${index.name ? ` ${index.name}` : ""} (${cols})`,
+      text: `${index.isUnique ? 'UNIQUE INDEX' : 'INDEX'}${index.name ? ` ${index.name}` : ''} (${cols})`,
     });
   }
 
@@ -117,18 +100,15 @@ function buildRows(
 
 /** §7.2: `to` is always the FK-holding child side, and the child end is always optional. */
 function arrowheadsFor(type: string, isFromOptional?: boolean) {
-  if (type === "n-n") {
+  if (type === 'n-n') {
     return {
-      start: "cardinality_zero_or_many",
-      end: "cardinality_zero_or_many",
+      start: 'cardinality_zero_or_many',
+      end: 'cardinality_zero_or_many',
     };
   }
   return {
-    start: isFromOptional
-      ? "cardinality_zero_or_one"
-      : "cardinality_exactly_one",
-    end:
-      type === "1-1" ? "cardinality_zero_or_one" : "cardinality_zero_or_many",
+    start: isFromOptional ? 'cardinality_zero_or_one' : 'cardinality_exactly_one',
+    end: type === '1-1' ? 'cardinality_zero_or_one' : 'cardinality_zero_or_many',
   };
 }
 
@@ -140,15 +120,15 @@ interface Box {
 }
 
 export const excalidrawEmitter: Emitter = {
-  format: "excalidraw",
-  fileExtension: "excalidraw",
+  format: 'excalidraw',
+  fileExtension: 'excalidraw',
   emit(model, options) {
     const {
       typeMode,
-      nameMode = "model",
-      relationLabelMode = "both",
-      caseMode = "preserve",
-      inflectMode = "preserve",
+      nameMode = 'model',
+      relationLabelMode = 'both',
+      caseMode = 'preserve',
+      inflectMode = 'preserve',
     } = options;
     const names = buildNameResolver(model, nameMode, caseMode, inflectMode);
 
@@ -168,11 +148,8 @@ export const excalidrawEmitter: Emitter = {
         entity.description && `· ${entity.description}`,
       ]
         .filter((p): p is string => Boolean(p))
-        .join(" ");
-      const widest = Math.max(
-        textWidth(header),
-        ...rows.map((r) => KEY_W + textWidth(r.text)),
-      );
+        .join(' ');
+      const widest = Math.max(textWidth(header), ...rows.map(r => KEY_W + textWidth(r.text)));
       return {
         id: `e${i}`,
         header,
@@ -201,31 +178,21 @@ export const excalidrawEmitter: Emitter = {
     frames.forEach((frame, i) => {
       const col = i % columns;
       const row = Math.floor(i / columns);
-      frame.x =
-        ORIGIN + colWidths.slice(0, col).reduce((sum, w) => sum + w + GAP_X, 0);
-      frame.y =
-        ORIGIN +
-        rowHeights.slice(0, row).reduce((sum, h) => sum + h + GAP_Y, 0);
+      frame.x = ORIGIN + colWidths.slice(0, col).reduce((sum, w) => sum + w + GAP_X, 0);
+      frame.y = ORIGIN + rowHeights.slice(0, row).reduce((sum, h) => sum + h + GAP_Y, 0);
     });
 
-    const frameByEntity = new Map(
-      model.entities.map((entity, i) => [entity.name, frames[i]]),
-    );
+    const frameByEntity = new Map(model.entities.map((entity, i) => [entity.name, frames[i]]));
     /**
      * Arrows bind to a row rectangle (§7): the row of the FK/referenced column,
      * matched by model-level name, else the PK row, else the first row. An entity
      * with no rows has nothing to bind to, so the relation is dropped.
      */
-    const anchor = (
-      entityName: string,
-      column?: string,
-    ): { id: string; box: Box } | undefined => {
+    const anchor = (entityName: string, column?: string): { id: string; box: Box } | undefined => {
       const frame = frameByEntity.get(entityName);
       if (!frame || frame.rows.length === 0) return undefined;
-      const byColumn = column
-        ? frame.rows.findIndex((r) => r.fieldName === column)
-        : -1;
-      const byPk = frame.rows.findIndex((r) => r.isPk);
+      const byColumn = column ? frame.rows.findIndex(r => r.fieldName === column) : -1;
+      const byPk = frame.rows.findIndex(r => r.isPk);
       const index = byColumn >= 0 ? byColumn : byPk >= 0 ? byPk : 0;
       return {
         id: `${frame.id}_r${index}`,
@@ -254,10 +221,10 @@ export const excalidrawEmitter: Emitter = {
       endArrowhead: string;
     }
     const arrows: Arrow[] = [];
-    const boundTo = new Map<string, { id: string; type: "arrow" }[]>();
+    const boundTo = new Map<string, { id: string; type: 'arrow' }[]>();
     const bind = (rowId: string, arrowId: string) => {
       const list = boundTo.get(rowId) ?? [];
-      list.push({ id: arrowId, type: "arrow" });
+      list.push({ id: arrowId, type: 'arrow' });
       boundTo.set(rowId, list);
     };
 
@@ -271,10 +238,7 @@ export const excalidrawEmitter: Emitter = {
       // draws a straight line, and draw.io's entityRelationEdgeStyle has no
       // analog. So both ends leave from whichever edge actually faces the
       // other row, rather than the reference sample's always-right→left pair.
-      const spanX =
-        target.box.x +
-        target.box.width / 2 -
-        (source.box.x + source.box.width / 2);
+      const spanX = target.box.x + target.box.width / 2 - (source.box.x + source.box.width / 2);
       const spanY = target.box.y - source.box.y;
 
       let start: [number, number];
@@ -322,12 +286,7 @@ export const excalidrawEmitter: Emitter = {
     // nesting (§4): everything resolves by id. seed/versionNonce are
     // counter-driven rather than random so reruns are byte-identical.
     let nonce = 1;
-    const base = (
-      id: string,
-      type: string,
-      box: Box,
-      extra: Record<string, unknown> = {},
-    ) => ({
+    const base = (id: string, type: string, box: Box, extra: Record<string, unknown> = {}) => ({
       id,
       type,
       x: box.x,
@@ -336,10 +295,10 @@ export const excalidrawEmitter: Emitter = {
       height: box.height,
       angle: 0,
       strokeColor: STROKE,
-      backgroundColor: "transparent",
-      fillStyle: "solid",
+      backgroundColor: 'transparent',
+      fillStyle: 'solid',
       strokeWidth: 1,
-      strokeStyle: "solid",
+      strokeStyle: 'solid',
       roughness: 0,
       opacity: 100,
       groupIds: [] as string[],
@@ -362,11 +321,11 @@ export const excalidrawEmitter: Emitter = {
       value: string,
       box: { x: number; y: number },
       frameId: string | null,
-      textAlign = "left",
+      textAlign = 'left',
     ) =>
       base(
         id,
-        "text",
+        'text',
         { ...box, width: textWidth(value), height: TEXT_H },
         {
           frameId,
@@ -374,7 +333,7 @@ export const excalidrawEmitter: Emitter = {
           fontSize: FONT_SIZE,
           fontFamily: 1,
           textAlign,
-          verticalAlign: "top",
+          verticalAlign: 'top',
           containerId: null,
           originalText: value,
           autoResize: true,
@@ -385,40 +344,26 @@ export const excalidrawEmitter: Emitter = {
     const elements: unknown[] = [];
 
     for (const frame of frames) {
-      elements.push(base(frame.id, "frame", frame, { name: frame.header }));
+      elements.push(base(frame.id, 'frame', frame, { name: frame.header }));
       frame.rows.forEach((row, r) => {
         const rowId = `${frame.id}_r${r}`;
         const y = frame.y + r * ROW_H;
         elements.push(
           base(
             rowId,
-            "rectangle",
+            'rectangle',
             { x: frame.x, y, width: frame.width, height: ROW_H },
             {
               frameId: frame.id,
-              backgroundColor: row.isPk ? PK_BG : "transparent",
+              backgroundColor: row.isPk ? PK_BG : 'transparent',
               boundElements: boundTo.get(rowId) ?? null,
             },
           ),
         );
         if (row.marker) {
-          elements.push(
-            text(
-              `${rowId}_key`,
-              row.marker,
-              { x: frame.x + 4, y: y + TEXT_PAD },
-              frame.id,
-            ),
-          );
+          elements.push(text(`${rowId}_key`, row.marker, { x: frame.x + 4, y: y + TEXT_PAD }, frame.id));
         }
-        elements.push(
-          text(
-            `${rowId}_name`,
-            row.text,
-            { x: frame.x + KEY_W + 4, y: y + TEXT_PAD },
-            frame.id,
-          ),
-        );
+        elements.push(text(`${rowId}_name`, row.text, { x: frame.x + KEY_W + 4, y: y + TEXT_PAD }, frame.id));
       });
     }
 
@@ -426,7 +371,7 @@ export const excalidrawEmitter: Emitter = {
       elements.push(
         base(
           arrow.id,
-          "arrow",
+          'arrow',
           {
             x: arrow.x,
             y: arrow.y,
@@ -444,12 +389,12 @@ export const excalidrawEmitter: Emitter = {
             startBinding: {
               elementId: arrow.start.id,
               fixedPoint: arrow.start.fixedPoint,
-              mode: "inside",
+              mode: 'inside',
             },
             endBinding: {
               elementId: arrow.end.id,
               fixedPoint: arrow.end.fixedPoint,
-              mode: "inside",
+              mode: 'inside',
             },
             startArrowhead: arrow.startArrowhead,
             endArrowhead: arrow.endArrowhead,
@@ -465,13 +410,11 @@ export const excalidrawEmitter: Emitter = {
             `${arrow.id}_label`,
             arrow.label,
             {
-              x: Math.round(
-                arrow.x + arrow.dx / 2 - textWidth(arrow.label) / 2,
-              ),
+              x: Math.round(arrow.x + arrow.dx / 2 - textWidth(arrow.label) / 2),
               y: Math.round(arrow.y + arrow.dy / 2) - TEXT_H - 2,
             },
             null,
-            "center",
+            'center',
           ),
         );
       }
@@ -479,11 +422,11 @@ export const excalidrawEmitter: Emitter = {
 
     return `${JSON.stringify(
       {
-        type: "excalidraw",
+        type: 'excalidraw',
         version: 2,
-        source: "https://excalidraw.com",
+        source: 'https://excalidraw.com',
         elements,
-        appState: { gridSize: 20, viewBackgroundColor: "#ffffff" },
+        appState: { gridSize: 20, viewBackgroundColor: '#ffffff' },
         files: {},
       },
       null,

@@ -1,35 +1,23 @@
-import pc from "picocolors";
-import { log, select, text } from "@clack/prompts";
-import { adapters } from "../adapters";
-import type { DetectedORM } from "../detect";
-import { emitters, type Emitter } from "../emitters";
-import { gridMultiselect } from "../core/grid-multiselect";
-import type {
-  CaseMode,
-  InflectMode,
-  NameMode,
-  OutputFormat,
-  RelationLabelMode,
-  TypeMode,
-} from "../core/format";
-import type { ORMName } from "../core/orm";
-import { icon, orExit } from "./render";
+import { log, select, text } from '@clack/prompts';
+import pc from 'picocolors';
+
+import { adapters } from '../adapters';
+import type { CaseMode, InflectMode, NameMode, OutputFormat, RelationLabelMode, TypeMode } from '../core/format';
+import { gridMultiselect } from '../core/grid-multiselect';
+import type { ORMName } from '../core/orm';
+import type { DetectedORM } from '../detect';
+import { type Emitter, emitters } from '../emitters';
+import { icon, orExit } from './render';
 
 export const ALL_ORM_NAMES = Object.keys(adapters) as ORMName[];
 
 // --check can't know which --out made the committed file, so it's required.
 // Non-interactive runs fail up front, before any prompting; interactive runs
 // get resolveOutBase's prompt, which has no default to accept by accident.
-export function validateCheckRequiresOut(
-  check: boolean,
-  out: string | undefined,
-  interactive: boolean,
-): void {
+export function validateCheckRequiresOut(check: boolean, out: string | undefined, interactive: boolean): void {
   if (check && !out && !interactive) {
     console.error(
-      pc.red(
-        `${icon("✖", "x")}--check requires --out <path> so it knows which committed file to verify against.`,
-      ),
+      pc.red(`${icon('✖', 'x')}--check requires --out <path> so it knows which committed file to verify against.`),
     );
     process.exit(1);
   }
@@ -37,15 +25,10 @@ export function validateCheckRequiresOut(
 
 // --summary is a presentation mode for the diff --check already computes:
 // there's nothing to summarize on a plain write run.
-export function validateSummaryRequiresCheck(
-  check: boolean,
-  summary: boolean,
-): void {
+export function validateSummaryRequiresCheck(check: boolean, summary: boolean): void {
   if (summary && !check) {
     console.error(
-      pc.red(
-        `${icon("✖", "x")}--summary requires --check (it's a presentation mode for the diff --check computes).`,
-      ),
+      pc.red(`${icon('✖', 'x')}--summary requires --check (it's a presentation mode for the diff --check computes).`),
     );
     process.exit(1);
   }
@@ -64,48 +47,42 @@ export async function resolveORM(
       ormName = detected[0].name;
       entryCandidates = detected[0].candidates;
       if (interactive) {
-        log.step(`${icon("🔍")}Detected: ${ormName}`);
+        log.step(`${icon('🔍')}Detected: ${ormName}`);
       }
     } else if (detected.length > 1) {
       if (!interactive) {
         console.error(
           pc.red(
-            `${icon("✖", "x")}Multiple ORMs detected (${detected.map((d) => d.name).join(", ")}). Pass --orm <name> to specify one.`,
+            `${icon('✖', 'x')}Multiple ORMs detected (${detected.map(d => d.name).join(', ')}). Pass --orm <name> to specify one.`,
           ),
         );
         process.exit(1);
       }
       ormName = orExit(
         await select({
-          message: `${icon("🔍")}Multiple ORMs detected. Which one?`,
-          options: detected.map((d) => ({
+          message: `${icon('🔍')}Multiple ORMs detected. Which one?`,
+          options: detected.map(d => ({
             value: d.name,
             label: d.name,
             hint: `confidence ${d.confidence}`,
           })),
         }),
       );
-      entryCandidates =
-        detected.find((d) => d.name === ormName)?.candidates ?? [];
+      entryCandidates = detected.find(d => d.name === ormName)?.candidates ?? [];
     } else {
       if (!interactive) {
-        console.error(
-          pc.red(
-            `${icon("✖", "x")}No supported ORM detected. Pass --orm <name> to specify one.`,
-          ),
-        );
+        console.error(pc.red(`${icon('✖', 'x')}No supported ORM detected. Pass --orm <name> to specify one.`));
         process.exit(1);
       }
       ormName = orExit(
         await select({
-          message: `${icon("🔍")}No supported ORM detected. Which one are you using?`,
-          options: ALL_ORM_NAMES.map((name) => ({ value: name, label: name })),
+          message: `${icon('🔍')}No supported ORM detected. Which one are you using?`,
+          options: ALL_ORM_NAMES.map(name => ({ value: name, label: name })),
         }),
       );
     }
   } else {
-    entryCandidates =
-      detected.find((d) => d.name === ormName)?.candidates ?? [];
+    entryCandidates = detected.find(d => d.name === ormName)?.candidates ?? [];
   }
 
   return { ormName, entryCandidates };
@@ -122,15 +99,15 @@ export async function resolveEntryPath(
     if (interactive) {
       return orExit(
         await select({
-          message: `${icon("📁")}Multiple possible entry points found for ${ormName}. Which one?`,
-          options: entryCandidates.map((c) => ({ value: c, label: c })),
+          message: `${icon('📁')}Multiple possible entry points found for ${ormName}. Which one?`,
+          options: entryCandidates.map(c => ({ value: c, label: c })),
         }),
       );
     }
     console.error(
       pc.red(
-        `${icon("✖", "x")}Multiple possible entry points found for ${ormName}:\n` +
-          entryCandidates.map((c) => `  - ${c}`).join("\n") +
+        `${icon('✖', 'x')}Multiple possible entry points found for ${ormName}:\n` +
+          entryCandidates.map(c => `  - ${c}`).join('\n') +
           `\nPass --entry <path> to specify one.`,
       ),
     );
@@ -141,10 +118,10 @@ export async function resolveEntryPath(
     const suggestedEntry = entryCandidates[0];
     return orExit(
       await text({
-        message: `${icon("📄")}Entry point for ${ormName}:`,
+        message: `${icon('📄')}Entry point for ${ormName}:`,
         initialValue: suggestedEntry,
-        placeholder: suggestedEntry ?? "./path/to/schema",
-        validate: (value) => (value ? undefined : "Entry path is required."),
+        placeholder: suggestedEntry ?? './path/to/schema',
+        validate: value => (value ? undefined : 'Entry path is required.'),
       }),
     );
   }
@@ -153,26 +130,19 @@ export async function resolveEntryPath(
     return entryCandidates[0];
   }
 
-  console.error(
-    pc.red(
-      `${icon("✖", "x")}No entry point found for ${ormName}. Pass --entry <path> to specify one.`,
-    ),
-  );
+  console.error(pc.red(`${icon('✖', 'x')}No entry point found for ${ormName}. Pass --entry <path> to specify one.`));
   process.exit(1);
 }
 
-export async function resolveFormats(
-  interactive: boolean,
-  formatOpt: string | undefined,
-): Promise<OutputFormat[]> {
-  if (formatOpt?.trim().toLowerCase() === "all") {
+export async function resolveFormats(interactive: boolean, formatOpt: string | undefined): Promise<OutputFormat[]> {
+  if (formatOpt?.trim().toLowerCase() === 'all') {
     return Object.keys(emitters) as OutputFormat[];
   }
 
   if (formatOpt) {
     return formatOpt
-      .split(",")
-      .map((f) => f.trim())
+      .split(',')
+      .map(f => f.trim())
       .filter(Boolean) as OutputFormat[];
   }
 
@@ -180,15 +150,15 @@ export async function resolveFormats(
     const available = Object.keys(emitters) as OutputFormat[];
     return orExit(
       await gridMultiselect({
-        message: `${icon("🎨")}Output format(s):`,
-        options: available.map((f) => ({ value: f, label: f })),
-        initialValues: available.includes("mermaid") ? ["mermaid"] : [],
+        message: `${icon('🎨')}Output format(s):`,
+        options: available.map(f => ({ value: f, label: f })),
+        initialValues: available.includes('mermaid') ? ['mermaid'] : [],
         required: true,
       }),
     );
   }
 
-  return ["mermaid"];
+  return ['mermaid'];
 }
 
 // Shared shape of every "flag, else prompt, else default" mode option.
@@ -203,109 +173,94 @@ async function resolveChoice<T extends string>(
   if (!interactive) return initialValue;
   return orExit<T>(
     await select<T>({
-      message: `${icon("🏷️ ")}${message}`,
+      message: `${icon('🏷️ ')}${message}`,
       // clack's Option<T> is a conditional type TS can't resolve for a generic T.
-      options: options as Parameters<typeof select<T>>[0]["options"],
+      options: options as Parameters<typeof select<T>>[0]['options'],
       initialValue,
     }),
   );
 }
 
-export const resolveTypeMode = (
-  interactive: boolean,
-  opt: TypeMode | undefined,
-) =>
+export const resolveTypeMode = (interactive: boolean, opt: TypeMode | undefined) =>
   resolveChoice(
     interactive,
     opt,
-    "Type labels:",
+    'Type labels:',
     [
-      { value: "canonical", label: "Canonical", hint: "portable across ORMs" },
-      { value: "native", label: "Native", hint: "ORM-specific type names" },
+      { value: 'canonical', label: 'Canonical', hint: 'portable across ORMs' },
+      { value: 'native', label: 'Native', hint: 'ORM-specific type names' },
     ],
-    "canonical",
+    'canonical',
   );
 
-export const resolveNameMode = (
-  interactive: boolean,
-  opt: NameMode | undefined,
-) =>
+export const resolveNameMode = (interactive: boolean, opt: NameMode | undefined) =>
   resolveChoice(
     interactive,
     opt,
-    "Entity/field names:",
+    'Entity/field names:',
     [
-      { value: "table", label: "Table", hint: "physical table/column names" },
-      { value: "model", label: "Model", hint: "ORM model/field names" },
-      { value: "both", label: "Both", hint: "physical name + ORM alias" },
+      { value: 'table', label: 'Table', hint: 'physical table/column names' },
+      { value: 'model', label: 'Model', hint: 'ORM model/field names' },
+      { value: 'both', label: 'Both', hint: 'physical name + ORM alias' },
     ],
-    "table",
+    'table',
   );
 
-export const resolveRelationLabelMode = (
-  interactive: boolean,
-  opt: RelationLabelMode | undefined,
-) =>
+export const resolveRelationLabelMode = (interactive: boolean, opt: RelationLabelMode | undefined) =>
   resolveChoice(
     interactive,
     opt,
-    "Relation edge labels:",
+    'Relation edge labels:',
     [
       {
-        value: "both",
-        label: "Both",
-        hint: "association alias, plus the FK column when it disambiguates",
+        value: 'both',
+        label: 'Both',
+        hint: 'association alias, plus the FK column when it disambiguates',
       },
-      { value: "alias", label: "Alias", hint: "association alias only" },
-      { value: "column", label: "Column", hint: "FK column name only" },
+      { value: 'alias', label: 'Alias', hint: 'association alias only' },
+      { value: 'column', label: 'Column', hint: 'FK column name only' },
     ],
-    "both",
+    'both',
   );
 
-export const resolveCaseMode = (
-  interactive: boolean,
-  opt: CaseMode | undefined,
-) =>
+export const resolveCaseMode = (interactive: boolean, opt: CaseMode | undefined) =>
   resolveChoice(
     interactive,
     opt,
-    "Identifier casing:",
+    'Identifier casing:',
     [
       {
-        value: "preserve",
-        label: "Preserve",
-        hint: "keep the source ORM/DB casing as-is",
+        value: 'preserve',
+        label: 'Preserve',
+        hint: 'keep the source ORM/DB casing as-is',
       },
-      { value: "snake", label: "snake_case" },
-      { value: "screaming_snake", label: "SCREAMING_SNAKE" },
-      { value: "camel", label: "camelCase" },
-      { value: "pascal", label: "PascalCase" },
-      { value: "kebab", label: "kebab-case" },
-      { value: "title", label: "Title Case" },
-      { value: "lower", label: "lowercase" },
-      { value: "upper", label: "UPPERCASE" },
+      { value: 'snake', label: 'snake_case' },
+      { value: 'screaming_snake', label: 'SCREAMING_SNAKE' },
+      { value: 'camel', label: 'camelCase' },
+      { value: 'pascal', label: 'PascalCase' },
+      { value: 'kebab', label: 'kebab-case' },
+      { value: 'title', label: 'Title Case' },
+      { value: 'lower', label: 'lowercase' },
+      { value: 'upper', label: 'UPPERCASE' },
     ],
-    "preserve",
+    'preserve',
   );
 
-export const resolveInflectMode = (
-  interactive: boolean,
-  opt: InflectMode | undefined,
-) =>
+export const resolveInflectMode = (interactive: boolean, opt: InflectMode | undefined) =>
   resolveChoice(
     interactive,
     opt,
-    "Entity name pluralization:",
+    'Entity name pluralization:',
     [
       {
-        value: "preserve",
-        label: "Preserve",
-        hint: "keep the source ORM/DB number as-is",
+        value: 'preserve',
+        label: 'Preserve',
+        hint: 'keep the source ORM/DB number as-is',
       },
-      { value: "plural", label: "Plural", hint: "e.g. User -> Users" },
-      { value: "singular", label: "Singular", hint: "e.g. Users -> User" },
+      { value: 'plural', label: 'Plural', hint: 'e.g. User -> Users' },
+      { value: 'singular', label: 'Singular', hint: 'e.g. Users -> User' },
     ],
-    "preserve",
+    'preserve',
   );
 
 export async function resolveOutBase(
@@ -323,30 +278,26 @@ export async function resolveOutBase(
     if (check) {
       return orExit(
         await text({
-          message: `${icon("💾")}Which committed file should --check verify against?`,
+          message: `${icon('💾')}Which committed file should --check verify against?`,
           placeholder: outExample,
-          validate: (value) =>
-            value
-              ? undefined
-              : "A path is required for --check, since there's no safe default to guess.",
+          validate: value =>
+            value ? undefined : "A path is required for --check, since there's no safe default to guess.",
         }),
       );
     }
 
     const preview =
       selectedEmitters.length > 1
-        ? ` (writes ${selectedEmitters
-            .map((e) => `${outExample}.${e.fileExtension}`)
-            .join(", ")})`
-        : "";
+        ? ` (writes ${selectedEmitters.map(e => `${outExample}.${e.fileExtension}`).join(', ')})`
+        : '';
     return orExit(
       await text({
-        message: `${icon("💾")}Output path:${preview}`,
+        message: `${icon('💾')}Output path:${preview}`,
         initialValue: outExample,
         defaultValue: outExample,
       }),
     );
   }
 
-  return "erd";
+  return 'erd';
 }

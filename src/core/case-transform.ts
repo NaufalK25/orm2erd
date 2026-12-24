@@ -1,4 +1,4 @@
-import type { CaseMode } from "./format";
+import type { CaseMode } from './format';
 
 // Splits on any run of non-alphanumeric characters, plus camelCase/PascalCase
 // humps (including acronym boundaries, e.g. "HTTPServer" -> "HTTP Server"),
@@ -8,9 +8,9 @@ import type { CaseMode } from "./format";
 // whichever case the caller asked for.
 function splitWords(identifier: string): string[] {
   return identifier
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-    .replace(/[^a-zA-Z0-9]+/g, " ")
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/[^a-zA-Z0-9]+/g, ' ')
     .trim()
     .split(/\s+/)
     .filter(Boolean);
@@ -21,31 +21,29 @@ function capitalize(word: string): string {
 }
 
 export function toCase(identifier: string, mode: CaseMode): string {
-  if (mode === "preserve" || !identifier) return identifier;
+  if (mode === 'preserve' || !identifier) return identifier;
 
   // Letter-folding only: no re-tokenizing/re-joining, so existing
   // separators/word boundaries (snake_case, camelCase humps, ...) are left
   // exactly where they are; only the letters themselves change case.
-  if (mode === "lower") return identifier.toLowerCase();
-  if (mode === "upper") return identifier.toUpperCase();
+  if (mode === 'lower') return identifier.toLowerCase();
+  if (mode === 'upper') return identifier.toUpperCase();
 
   const words = splitWords(identifier);
   if (words.length === 0) return identifier;
 
   switch (mode) {
-    case "snake":
-      return words.map((w) => w.toLowerCase()).join("_");
-    case "screaming_snake":
-      return words.map((w) => w.toUpperCase()).join("_");
-    case "kebab":
-      return words.map((w) => w.toLowerCase()).join("-");
-    case "camel":
-      return words
-        .map((w, i) => (i === 0 ? w.toLowerCase() : capitalize(w)))
-        .join("");
-    case "pascal":
-      return words.map(capitalize).join("");
-    case "title":
-      return words.map(capitalize).join(" ");
+    case 'snake':
+      return words.map(w => w.toLowerCase()).join('_');
+    case 'screaming_snake':
+      return words.map(w => w.toUpperCase()).join('_');
+    case 'kebab':
+      return words.map(w => w.toLowerCase()).join('-');
+    case 'camel':
+      return words.map((w, i) => (i === 0 ? w.toLowerCase() : capitalize(w))).join('');
+    case 'pascal':
+      return words.map(capitalize).join('');
+    case 'title':
+      return words.map(capitalize).join(' ');
   }
 }

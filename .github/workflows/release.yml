@@ -2,7 +2,7 @@ name: Release
 
 on:
   workflow_run:
-    workflows: ["Auto Tag"]
+    workflows: ['Auto Tag']
     types: [completed]
   # Manual re-run for a tag whose Auto Tag completion was missed.
   workflow_dispatch:
@@ -50,7 +50,7 @@ jobs:
         if: steps.release.outputs.should_release == 'true'
         with:
           node-version: 24
-          registry-url: "https://registry.npmjs.org"
+          registry-url: 'https://registry.npmjs.org'
 
       # Trusted-publisher OIDC exchange needs npm >= 11.5.1, newer than
       # what some node-version:24 images currently bundle.

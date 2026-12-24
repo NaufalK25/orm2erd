@@ -1,5 +1,5 @@
-import { stat } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { stat } from 'node:fs/promises';
+import { extname, join } from 'node:path';
 
 /**
  * If `outArg` is a directory (trailing slash, or already exists on disk as
@@ -8,11 +8,8 @@ import { extname, join } from "node:path";
  * unchanged: a bare name with no trailing slash that doesn't already exist
  * as a directory keeps today's "treat as file base" behavior.
  */
-export async function expandOutDir(
-  outArg: string,
-  defaultBaseName = "erd",
-): Promise<string> {
-  let treatAsDir = outArg.endsWith("/") || outArg.endsWith("\\");
+export async function expandOutDir(outArg: string, defaultBaseName = 'erd'): Promise<string> {
+  let treatAsDir = outArg.endsWith('/') || outArg.endsWith('\\');
   if (!treatAsDir) {
     try {
       treatAsDir = (await stat(outArg)).isDirectory();
@@ -23,11 +20,7 @@ export async function expandOutDir(
   return treatAsDir ? join(outArg, defaultBaseName) : outArg;
 }
 
-export function resolveOutPath(
-  base: string,
-  extension: string,
-  allExtensions: string[],
-): string {
+export function resolveOutPath(base: string, extension: string, allExtensions: string[]): string {
   const ext = extname(base).slice(1);
 
   // A single format with an explicit extension is used exactly as given

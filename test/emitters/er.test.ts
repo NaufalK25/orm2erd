@@ -1,40 +1,41 @@
-import { describe, it, expect } from "vitest";
-import { erEmitter } from "../../src/emitters/er";
-import type { ERDModel, Relation } from "../../src/core/model";
+import { describe, expect, it } from 'vitest';
+
+import type { ERDModel, Relation } from '../../src/core/model';
+import { erEmitter } from '../../src/emitters/er';
 
 const baseModel = (rel: Relation): ERDModel => ({
   entities: [
-    { name: "User", fields: [] },
-    { name: "Post", fields: [] },
+    { name: 'User', fields: [] },
+    { name: 'Post', fields: [] },
   ],
   relations: [rel],
 });
 
-describe("erEmitter", () => {
-  it("renders entities with PK/FK prefixes and a type+nullability label", () => {
+describe('erEmitter', () => {
+  it('renders entities with PK/FK prefixes and a type+nullability label', () => {
     const model: ERDModel = {
       entities: [
         {
-          name: "User",
+          name: 'User',
           fields: [
             {
-              name: "id",
-              type: "int",
-              nativeType: "INTEGER",
+              name: 'id',
+              type: 'int',
+              nativeType: 'INTEGER',
               isPrimaryKey: true,
               isNullable: false,
             },
             {
-              name: "email",
-              type: "string",
-              nativeType: "STRING",
+              name: 'email',
+              type: 'string',
+              nativeType: 'STRING',
               isUnique: true,
               isNullable: false,
             },
             {
-              name: "bio",
-              type: "string",
-              nativeType: "STRING",
+              name: 'bio',
+              type: 'string',
+              nativeType: 'STRING',
               isNullable: true,
             },
           ],
@@ -43,33 +44,33 @@ describe("erEmitter", () => {
       relations: [],
     };
 
-    const output = erEmitter.emit(model, { typeMode: "canonical" });
+    const output = erEmitter.emit(model, { typeMode: 'canonical' });
 
-    expect(output).toContain("[User]");
+    expect(output).toContain('[User]');
     expect(output).toContain('*id {label: "int, not null"}');
     expect(output).toContain('email {label: "string, not null | unique"}');
     expect(output).toContain('bio {label: "string, null"}');
   });
 
-  it("renders a composite PK+FK member with both prefixes", () => {
+  it('renders a composite PK+FK member with both prefixes', () => {
     const model: ERDModel = {
       entities: [
         {
-          name: "PostTag",
-          primaryKey: ["postId", "tagId"],
+          name: 'PostTag',
+          primaryKey: ['postId', 'tagId'],
           fields: [
             {
-              name: "postId",
-              type: "int",
-              nativeType: "INTEGER",
+              name: 'postId',
+              type: 'int',
+              nativeType: 'INTEGER',
               isPrimaryKey: true,
               isForeignKey: true,
               isNullable: false,
             },
             {
-              name: "tagId",
-              type: "int",
-              nativeType: "INTEGER",
+              name: 'tagId',
+              type: 'int',
+              nativeType: 'INTEGER',
               isPrimaryKey: true,
               isForeignKey: true,
               isNullable: false,
@@ -80,7 +81,7 @@ describe("erEmitter", () => {
       relations: [],
     };
 
-    const output = erEmitter.emit(model, { typeMode: "canonical" });
+    const output = erEmitter.emit(model, { typeMode: 'canonical' });
 
     expect(output).toContain('*+postId {label: "int, not null"}');
     expect(output).toContain('*+tagId {label: "int, not null"}');
@@ -90,19 +91,19 @@ describe("erEmitter", () => {
     const model: ERDModel = {
       entities: [
         {
-          name: "Post",
+          name: 'Post',
           fields: [
             {
-              name: "body",
-              type: "string",
-              nativeType: "TEXT",
+              name: 'body',
+              type: 'string',
+              nativeType: 'TEXT',
               isNullable: true,
             },
             {
-              name: "status",
-              type: "enum",
-              nativeType: "enum_Post_status",
-              enumValues: ["draft", "published"],
+              name: 'status',
+              type: 'enum',
+              nativeType: 'enum_Post_status',
+              enumValues: ['draft', 'published'],
               isNullable: false,
             },
           ],
@@ -111,34 +112,30 @@ describe("erEmitter", () => {
       relations: [],
     };
 
-    const nativeOutput = erEmitter.emit(model, { typeMode: "native" });
+    const nativeOutput = erEmitter.emit(model, { typeMode: 'native' });
     expect(nativeOutput).toContain('body {label: "TEXT, null"}');
-    expect(nativeOutput).toContain(
-      'status {label: "Enum, not null | enum: draft, published"}',
-    );
+    expect(nativeOutput).toContain('status {label: "Enum, not null | enum: draft, published"}');
 
-    const canonicalOutput = erEmitter.emit(model, { typeMode: "canonical" });
-    expect(canonicalOutput).toContain(
-      'status {label: "Enum, not null | enum: draft, published"}',
-    );
+    const canonicalOutput = erEmitter.emit(model, { typeMode: 'canonical' });
+    expect(canonicalOutput).toContain('status {label: "Enum, not null | enum: draft, published"}');
   });
 
   it("backtick-quotes entity/field names that don't match a bare identifier, leaves plain ones bare", () => {
     const model: ERDModel = {
       entities: [
         {
-          name: "Post Tag",
+          name: 'Post Tag',
           fields: [
             {
-              name: "post-id",
-              type: "int",
-              nativeType: "INTEGER",
+              name: 'post-id',
+              type: 'int',
+              nativeType: 'INTEGER',
               isNullable: false,
             },
             {
-              name: "name",
-              type: "string",
-              nativeType: "STRING",
+              name: 'name',
+              type: 'string',
+              nativeType: 'STRING',
               isNullable: false,
             },
           ],
@@ -147,24 +144,24 @@ describe("erEmitter", () => {
       relations: [],
     };
 
-    const output = erEmitter.emit(model, { typeMode: "canonical" });
+    const output = erEmitter.emit(model, { typeMode: 'canonical' });
 
-    expect(output).toContain("[`Post Tag`]");
-    expect(output).toContain("`post-id` {label:");
-    expect(output).toContain("name {label:");
-    expect(output).not.toContain("`name`");
+    expect(output).toContain('[`Post Tag`]');
+    expect(output).toContain('`post-id` {label:');
+    expect(output).toContain('name {label:');
+    expect(output).not.toContain('`name`');
   });
 
-  it("escapes embedded double quotes in a default value instead of breaking the quoted label", () => {
+  it('escapes embedded double quotes in a default value instead of breaking the quoted label', () => {
     const model: ERDModel = {
       entities: [
         {
-          name: "Profile",
+          name: 'Profile',
           fields: [
             {
-              name: "preferences",
-              type: "json",
-              nativeType: "JSONB",
+              name: 'preferences',
+              type: 'json',
+              nativeType: 'JSONB',
               defaultValue: '{"january":"","february":""}',
               isNullable: true,
             },
@@ -174,23 +171,23 @@ describe("erEmitter", () => {
       relations: [],
     };
 
-    const output = erEmitter.emit(model, { typeMode: "canonical" });
+    const output = erEmitter.emit(model, { typeMode: 'canonical' });
 
     expect(output).toContain(`default: {'january':'','february':''}`);
   });
 
-  describe("nameMode", () => {
+  describe('nameMode', () => {
     const model: ERDModel = {
       entities: [
         {
-          name: "User",
-          tableName: "users",
+          name: 'User',
+          tableName: 'users',
           fields: [
             {
-              name: "id",
-              columnName: "user_id",
-              type: "int",
-              nativeType: "INTEGER",
+              name: 'id',
+              columnName: 'user_id',
+              type: 'int',
+              nativeType: 'INTEGER',
               isPrimaryKey: true,
               isNullable: false,
             },
@@ -200,125 +197,116 @@ describe("erEmitter", () => {
       relations: [],
     };
 
-    it("renders physical table/column names in table mode", () => {
+    it('renders physical table/column names in table mode', () => {
       const output = erEmitter.emit(model, {
-        typeMode: "canonical",
-        nameMode: "table",
+        typeMode: 'canonical',
+        nameMode: 'table',
       });
-      expect(output).toContain("[users]");
-      expect(output).toContain("*user_id {label:");
+      expect(output).toContain('[users]');
+      expect(output).toContain('*user_id {label:');
     });
 
-    it("adds an alias in the label in both mode", () => {
+    it('adds an alias in the label in both mode', () => {
       const output = erEmitter.emit(model, {
-        typeMode: "canonical",
-        nameMode: "both",
+        typeMode: 'canonical',
+        nameMode: 'both',
       });
       expect(output).toContain('[users] {label: "alias: User"}');
       expect(output).toContain('*user_id {label: "int, not null | alias: id"}');
     });
   });
 
-  describe("cardinality token mapping", () => {
-    it("1-1, FK not nullable: to=? from=1", () => {
-      const output = erEmitter.emit(
-        baseModel({ from: "User", to: "Post", type: "1-1" }),
-        { typeMode: "canonical" },
-      );
-      expect(output).toContain("Post ?--1 User");
+  describe('cardinality token mapping', () => {
+    it('1-1, FK not nullable: to=? from=1', () => {
+      const output = erEmitter.emit(baseModel({ from: 'User', to: 'Post', type: '1-1' }), { typeMode: 'canonical' });
+      expect(output).toContain('Post ?--1 User');
     });
 
-    it("1-1, FK nullable: to=? from=?", () => {
+    it('1-1, FK nullable: to=? from=?', () => {
       const output = erEmitter.emit(
         baseModel({
-          from: "User",
-          to: "Post",
-          type: "1-1",
+          from: 'User',
+          to: 'Post',
+          type: '1-1',
           isFromOptional: true,
         }),
-        { typeMode: "canonical" },
+        { typeMode: 'canonical' },
       );
-      expect(output).toContain("Post ?--? User");
+      expect(output).toContain('Post ?--? User');
     });
 
-    it("1-n, FK not nullable: to=* from=1", () => {
-      const output = erEmitter.emit(
-        baseModel({ from: "User", to: "Post", type: "1-n" }),
-        { typeMode: "canonical" },
-      );
-      expect(output).toContain("Post *--1 User");
+    it('1-n, FK not nullable: to=* from=1', () => {
+      const output = erEmitter.emit(baseModel({ from: 'User', to: 'Post', type: '1-n' }), { typeMode: 'canonical' });
+      expect(output).toContain('Post *--1 User');
     });
 
-    it("1-n, FK nullable: to=* from=?", () => {
+    it('1-n, FK nullable: to=* from=?', () => {
       const output = erEmitter.emit(
         baseModel({
-          from: "User",
-          to: "Post",
-          type: "1-n",
+          from: 'User',
+          to: 'Post',
+          type: '1-n',
           isFromOptional: true,
         }),
-        { typeMode: "canonical" },
+        { typeMode: 'canonical' },
       );
-      expect(output).toContain("Post *--? User");
+      expect(output).toContain('Post *--? User');
     });
 
-    it("n-n (isFromOptional never set): to=* from=*", () => {
-      const output = erEmitter.emit(
-        baseModel({ from: "User", to: "Post", type: "n-n" }),
-        { typeMode: "canonical" },
-      );
-      expect(output).toContain("Post *--* User");
+    it('n-n (isFromOptional never set): to=* from=*', () => {
+      const output = erEmitter.emit(baseModel({ from: 'User', to: 'Post', type: 'n-n' }), { typeMode: 'canonical' });
+      expect(output).toContain('Post *--* User');
     });
 
-    it("renders a self-relationship without special-casing", () => {
+    it('renders a self-relationship without special-casing', () => {
       const output = erEmitter.emit(
         baseModel({
-          from: "User",
-          to: "User",
-          type: "1-n",
+          from: 'User',
+          to: 'User',
+          type: '1-n',
           isFromOptional: true,
         }),
-        { typeMode: "canonical" },
+        { typeMode: 'canonical' },
       );
-      expect(output).toContain("User *--? User");
+      expect(output).toContain('User *--? User');
     });
   });
 
-  describe("relationLabelMode", () => {
+  describe('relationLabelMode', () => {
     const model: ERDModel = {
       entities: [
-        { name: "User", fields: [] },
-        { name: "Post", fields: [] },
+        { name: 'User', fields: [] },
+        { name: 'Post', fields: [] },
       ],
       relations: [
         {
-          from: "User",
-          to: "Post",
-          type: "1-n",
-          fieldName: "author",
-          toColumn: "authorId",
+          from: 'User',
+          to: 'Post',
+          type: '1-n',
+          fieldName: 'author',
+          toColumn: 'authorId',
         },
       ],
     };
 
-    it("alias mode uses only fieldName", () => {
+    it('alias mode uses only fieldName', () => {
       const output = erEmitter.emit(model, {
-        typeMode: "canonical",
-        relationLabelMode: "alias",
+        typeMode: 'canonical',
+        relationLabelMode: 'alias',
       });
       expect(output).toContain('{label: "author"}');
     });
 
-    it("column mode uses only toColumn", () => {
+    it('column mode uses only toColumn', () => {
       const output = erEmitter.emit(model, {
-        typeMode: "canonical",
-        relationLabelMode: "column",
+        typeMode: 'canonical',
+        relationLabelMode: 'column',
       });
       expect(output).toContain('{label: "authorId"}');
     });
 
-    it("both mode (default) combines alias and column", () => {
-      const output = erEmitter.emit(model, { typeMode: "canonical" });
+    it('both mode (default) combines alias and column', () => {
+      const output = erEmitter.emit(model, { typeMode: 'canonical' });
       expect(output).toContain('{label: "author (authorId)"}');
     });
   });

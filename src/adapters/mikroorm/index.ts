@@ -1,56 +1,50 @@
-import { rmSync, statSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join, relative, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { tsImport } from "tsx/esm/api";
-import type { ORMAdapter, ResolvedEntry } from "../types";
-import type {
-  CanonicalType,
-  Entity,
-  ERDModel,
-  Field,
-  Index,
-  Relation,
-  RelationAction,
-} from "../../core/model";
-import { loadDotEnvFiles } from "../../core/dotenv";
-import { importTarget } from "../../core/target-import";
-import { runTargetTsc, type TscBuild } from "../../core/target-tsc";
+import { rmSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import { tsImport } from 'tsx/esm/api';
+
+import { loadDotEnvFiles } from '../../core/dotenv';
+import type { CanonicalType, Entity, ERDModel, Field, Index, Relation, RelationAction } from '../../core/model';
+import { importTarget } from '../../core/target-import';
+import { runTargetTsc, type TscBuild } from '../../core/target-tsc';
+import type { ORMAdapter, ResolvedEntry } from '../types';
 import type {
   MikroOrmCoreModule,
   MikroOrmEntityMetadata,
   MikroOrmEntityProperty,
   MikroOrmInstance,
   MikroOrmOptions,
-} from "./types";
+} from './types';
 
 // Keyed by the built-in `types` registry's short names (see
 // `@mikro-orm/core/types/index.js`): `toCanonicalType` normalizes a
 // declared `EntityProperty.type` (which can also come back as the `Type`
 // subclass name, e.g. "DecimalType") by stripping a trailing "type" first.
 const MIKRO_TYPE_TO_CANONICAL: Record<string, CanonicalType> = {
-  string: "string",
-  text: "string",
-  character: "string",
-  uuid: "string",
-  integer: "int",
-  smallint: "int",
-  tinyint: "int",
-  mediumint: "int",
-  bigint: "bigint",
-  float: "float",
-  double: "float",
-  decimal: "decimal",
-  boolean: "boolean",
-  date: "datetime",
-  time: "datetime",
-  datetime: "datetime",
-  interval: "datetime",
-  json: "json",
-  blob: "bytes",
-  uint8array: "bytes",
-  enum: "enum",
-  enumarray: "enum",
+  string: 'string',
+  text: 'string',
+  character: 'string',
+  uuid: 'string',
+  integer: 'int',
+  smallint: 'int',
+  tinyint: 'int',
+  mediumint: 'int',
+  bigint: 'bigint',
+  float: 'float',
+  double: 'float',
+  decimal: 'decimal',
+  boolean: 'boolean',
+  date: 'datetime',
+  time: 'datetime',
+  datetime: 'datetime',
+  interval: 'datetime',
+  json: 'json',
+  blob: 'bytes',
+  uint8array: 'bytes',
+  enum: 'enum',
+  enumarray: 'enum',
 };
 
 // Fallback tier keyed by the actual driver SQL type string
@@ -59,108 +53,101 @@ const MIKRO_TYPE_TO_CANONICAL: Record<string, CanonicalType> = {
 // `"uuid"` that only round-trips through `columnTypes` as `"text"` on
 // SQLite): trimmed of any "(precision,scale)"/"(length)" suffix first.
 const SQL_TYPE_TO_CANONICAL: Record<string, CanonicalType> = {
-  varchar: "string",
-  nvarchar: "string",
-  char: "string",
-  nchar: "string",
-  text: "string",
-  int: "int",
-  int2: "int",
-  int4: "int",
-  integer: "int",
-  smallint: "int",
-  tinyint: "int",
-  mediumint: "int",
-  int8: "bigint",
-  bigint: "bigint",
-  float: "float",
-  float4: "float",
-  float8: "float",
-  double: "float",
-  "double precision": "float",
-  real: "float",
-  decimal: "decimal",
-  numeric: "decimal",
-  boolean: "boolean",
-  bool: "boolean",
-  date: "datetime",
-  time: "datetime",
-  datetime: "datetime",
-  timestamp: "datetime",
-  timestamptz: "datetime",
-  "timestamp with time zone": "datetime",
-  "timestamp without time zone": "datetime",
-  json: "json",
-  jsonb: "json",
-  blob: "bytes",
-  bytea: "bytes",
-  binary: "bytes",
-  varbinary: "bytes",
+  varchar: 'string',
+  nvarchar: 'string',
+  char: 'string',
+  nchar: 'string',
+  text: 'string',
+  int: 'int',
+  int2: 'int',
+  int4: 'int',
+  integer: 'int',
+  smallint: 'int',
+  tinyint: 'int',
+  mediumint: 'int',
+  int8: 'bigint',
+  bigint: 'bigint',
+  float: 'float',
+  float4: 'float',
+  float8: 'float',
+  double: 'float',
+  'double precision': 'float',
+  real: 'float',
+  decimal: 'decimal',
+  numeric: 'decimal',
+  boolean: 'boolean',
+  bool: 'boolean',
+  date: 'datetime',
+  time: 'datetime',
+  datetime: 'datetime',
+  timestamp: 'datetime',
+  timestamptz: 'datetime',
+  'timestamp with time zone': 'datetime',
+  'timestamp without time zone': 'datetime',
+  json: 'json',
+  jsonb: 'json',
+  blob: 'bytes',
+  bytea: 'bytes',
+  binary: 'bytes',
+  varbinary: 'bytes',
 };
 
 // Final fallback, keyed by `EntityProperty.runtimeType`: used only when
 // neither `type` nor `columnTypes` resolved to anything recognizable.
 const RUNTIME_TYPE_TO_CANONICAL: Record<string, CanonicalType> = {
-  number: "int",
-  string: "string",
-  boolean: "boolean",
-  bigint: "bigint",
-  Buffer: "bytes",
-  Date: "datetime",
-  object: "json",
+  number: 'int',
+  string: 'string',
+  boolean: 'boolean',
+  bigint: 'bigint',
+  Buffer: 'bytes',
+  Date: 'datetime',
+  object: 'json',
 };
 
 function toCanonicalType(prop: MikroOrmEntityProperty): CanonicalType {
-  if (prop.enum) return "enum";
+  if (prop.enum) return 'enum';
 
-  const declared = prop.type?.toLowerCase().replace(/type$/, "");
+  const declared = prop.type?.toLowerCase().replace(/type$/, '');
   if (declared && declared in MIKRO_TYPE_TO_CANONICAL) {
     return MIKRO_TYPE_TO_CANONICAL[declared];
   }
 
-  const sqlBase = prop.columnTypes?.[0]
-    ?.toLowerCase()
-    .replace(/\(.*$/, "")
-    .trim();
+  const sqlBase = prop.columnTypes?.[0]?.toLowerCase().replace(/\(.*$/, '').trim();
   if (sqlBase && sqlBase in SQL_TYPE_TO_CANONICAL) {
     return SQL_TYPE_TO_CANONICAL[sqlBase];
   }
 
   return prop.runtimeType && prop.runtimeType in RUNTIME_TYPE_TO_CANONICAL
     ? RUNTIME_TYPE_TO_CANONICAL[prop.runtimeType]
-    : "unknown";
+    : 'unknown';
 }
 
 function nativeTypeName(prop: MikroOrmEntityProperty): string {
-  return prop.columnTypes?.[0] ?? prop.type ?? prop.runtimeType ?? "unknown";
+  return prop.columnTypes?.[0] ?? prop.type ?? prop.runtimeType ?? 'unknown';
 }
 
 // Already close to the IR's own spelling (unlike TypeORM's uppercase
 // `CASCADE`/`SET NULL` forms): this is mostly a pass-through, normalizing
 // case and dropping anything unrecognized.
 const MIKRO_ACTION_TO_CANONICAL: Record<string, RelationAction> = {
-  cascade: "cascade",
-  restrict: "restrict",
-  "set null": "set null",
-  "no action": "no action",
-  "set default": "set default",
+  cascade: 'cascade',
+  restrict: 'restrict',
+  'set null': 'set null',
+  'no action': 'no action',
+  'set default': 'set default',
 };
 
-function toRelationAction(
-  rule: string | undefined,
-): RelationAction | undefined {
+function toRelationAction(rule: string | undefined): RelationAction | undefined {
   return rule ? MIKRO_ACTION_TO_CANONICAL[rule.toLowerCase()] : undefined;
 }
 
 function resolveDefaultValue(value: unknown): string | undefined {
   if (value === undefined || value === null) return undefined;
-  if (typeof value === "object") return JSON.stringify(value);
+  if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
 }
 
-function resolvePropertyList(
-  properties: string | string[] | undefined,
-): string[] {
+function resolvePropertyList(properties: string | string[] | undefined): string[] {
   if (!properties) return [];
   return Array.isArray(properties) ? properties : [properties];
 }
@@ -169,9 +156,7 @@ function resolvePropertyList(
 // itself (`prop.unique`); entity-level `@Unique({ properties: [...] })`
 // declarations instead land in `meta.uniques`. Single-column entries there
 // mark that field unique too, multi-column ones become `Entity.uniques`.
-function collectSingleColumnUniqueNames(
-  meta: MikroOrmEntityMetadata,
-): Set<string> {
+function collectSingleColumnUniqueNames(meta: MikroOrmEntityMetadata): Set<string> {
   const names = new Set<string>();
   for (const unique of meta.uniques) {
     const props = resolvePropertyList(unique.properties);
@@ -180,10 +165,7 @@ function collectSingleColumnUniqueNames(
   return names;
 }
 
-function buildScalarField(
-  prop: MikroOrmEntityProperty,
-  singleColumnUniqueNames: Set<string>,
-): Field {
+function buildScalarField(prop: MikroOrmEntityProperty, singleColumnUniqueNames: Set<string>): Field {
   const fieldName = prop.fieldNames?.[0];
   return {
     name: prop.name,
@@ -214,15 +196,13 @@ function buildForeignKeyFields(prop: MikroOrmEntityProperty): Field[] {
   return fieldNames.map((fieldName, i) => {
     const referencedColumnName = referencedColumnNames[i];
     const referencedProp = referencedColumnName
-      ? prop.targetMeta?.props.find((p) =>
-          p.fieldNames?.includes(referencedColumnName),
-        )
+      ? prop.targetMeta?.props.find(p => p.fieldNames?.includes(referencedColumnName))
       : undefined;
 
     return {
       name: fieldName,
-      type: referencedProp ? toCanonicalType(referencedProp) : "int",
-      nativeType: referencedProp ? nativeTypeName(referencedProp) : "unknown",
+      type: referencedProp ? toCanonicalType(referencedProp) : 'int',
+      nativeType: referencedProp ? nativeTypeName(referencedProp) : 'unknown',
       isForeignKey: true,
       isNullable: prop.nullable,
     };
@@ -233,20 +213,16 @@ function buildForeignKeyFields(prop: MikroOrmEntityProperty): Field[] {
 // `collectSingleColumnUniqueNames`/`Entity.uniques`.
 function extractIndexes(meta: MikroOrmEntityMetadata): Index[] | undefined {
   const indexes = meta.indexes
-    .map((idx) => ({
+    .map(idx => ({
       fields: resolvePropertyList(idx.properties),
       name: idx.name,
     }))
-    .filter((idx) => idx.fields.length > 0);
+    .filter(idx => idx.fields.length > 0);
   return indexes.length > 0 ? indexes : undefined;
 }
 
-function extractMultiColumnUniques(
-  meta: MikroOrmEntityMetadata,
-): string[][] | undefined {
-  const uniques = meta.uniques
-    .map((u) => resolvePropertyList(u.properties))
-    .filter((props) => props.length > 1);
+function extractMultiColumnUniques(meta: MikroOrmEntityMetadata): string[][] | undefined {
+  const uniques = meta.uniques.map(u => resolvePropertyList(u.properties)).filter(props => props.length > 1);
   return uniques.length > 0 ? uniques : undefined;
 }
 
@@ -257,22 +233,13 @@ function extractMultiColumnUniques(
 function buildEntity(meta: MikroOrmEntityMetadata): Entity {
   const singleColumnUniqueNames = collectSingleColumnUniqueNames(meta);
   const scalarFields = meta.props
-    .filter(
-      (p) =>
-        p.persist !== false &&
-        (p.kind === "scalar" || (p.kind === "embedded" && p.object)),
-    )
-    .map((p) => buildScalarField(p, singleColumnUniqueNames));
+    .filter(p => p.persist !== false && (p.kind === 'scalar' || (p.kind === 'embedded' && p.object)))
+    .map(p => buildScalarField(p, singleColumnUniqueNames));
   // Only m:1/1:1 owning props carry a *physical* FK column. An owning m:n
   // prop's `fieldNames` is just a bookkeeping echo of its own property name,
   // not a real column on this table (the join lives in the pivot table).
   const fkFields = meta.props
-    .filter(
-      (p) =>
-        (p.kind === "m:1" || p.kind === "1:1") &&
-        p.owner &&
-        p.fieldNames?.length,
-    )
+    .filter(p => (p.kind === 'm:1' || p.kind === '1:1') && p.owner && p.fieldNames?.length)
     .flatMap(buildForeignKeyFields);
 
   return {
@@ -291,24 +258,19 @@ function buildEntity(meta: MikroOrmEntityMetadata): Entity {
 // `inversedBy`): each case below emits from exactly one side to avoid
 // double-counting a pair, mirroring the TypeORM adapter's
 // `.inverseRelation`-based dedup (`src/adapters/typeorm/index.ts`).
-function buildRelation(
-  meta: MikroOrmEntityMetadata,
-  prop: MikroOrmEntityProperty,
-): Relation | undefined {
+function buildRelation(meta: MikroOrmEntityMetadata, prop: MikroOrmEntityProperty): Relation | undefined {
   const relatedName = prop.targetMeta?.className ?? prop.type;
 
   switch (prop.kind) {
-    case "1:m": {
+    case '1:m': {
       // The FK column (and any deleteRule/updateRule, which only live on
       // the owning m:1 side) belongs to the paired property `mappedBy`
       // names on the target entity, if declared.
-      const owningProp = prop.targetMeta?.props.find(
-        (p) => p.name === prop.mappedBy,
-      );
+      const owningProp = prop.targetMeta?.props.find(p => p.name === prop.mappedBy);
       return {
         from: meta.className,
         to: relatedName,
-        type: "1-n",
+        type: '1-n',
         fieldName: prop.name,
         fromColumn: meta.primaryKeys[0],
         toColumn: owningProp?.fieldNames?.[0],
@@ -317,7 +279,7 @@ function buildRelation(
         onUpdate: toRelationAction(owningProp?.updateRule),
       };
     }
-    case "m:1": {
+    case 'm:1': {
       // Already covered from the "one" side above when a paired `1:m`
       // property exists (signaled by `inversedBy`). Only emit standalone
       // otherwise.
@@ -325,7 +287,7 @@ function buildRelation(
       return {
         from: relatedName,
         to: meta.className,
-        type: "1-n",
+        type: '1-n',
         fromColumn: prop.targetMeta?.primaryKeys[0],
         toColumn: prop.fieldNames?.[0],
         isFromOptional: prop.nullable,
@@ -333,7 +295,7 @@ function buildRelation(
         onUpdate: toRelationAction(prop.updateRule),
       };
     }
-    case "1:1": {
+    case '1:1': {
       // Owning side carries the join column: swapped into `to` so the FK
       // always lives there, matching the 1-n cases above. `fieldName`
       // follows that swap: it names the alias on `from`, which is the
@@ -343,7 +305,7 @@ function buildRelation(
       return {
         from: relatedName,
         to: meta.className,
-        type: "1-1",
+        type: '1-1',
         fieldName: prop.inversedBy ?? prop.name,
         fromColumn: prop.targetMeta?.primaryKeys[0],
         toColumn: prop.fieldNames?.[0],
@@ -352,14 +314,14 @@ function buildRelation(
         onUpdate: toRelationAction(prop.updateRule),
       };
     }
-    case "m:n": {
+    case 'm:n': {
       // Owning side carries the pivot table; the inverse side is the same
       // pair seen from the other direction.
       if (!prop.owner) return undefined;
       return {
         from: meta.className,
         to: relatedName,
-        type: "n-n",
+        type: 'n-n',
         fieldName: prop.name,
       };
     }
@@ -382,44 +344,28 @@ function buildRelation(
 function buildModel(allMetadata: MikroOrmEntityMetadata[]): ERDModel {
   // MikroORM's own synthesized implicit m:n pivot-table metadata. Never a
   // real user-declared entity (see the comment on `pivotTable` in types.ts).
-  const entityMetadatas = allMetadata.filter((m) => !m.pivotTable);
+  const entityMetadatas = allMetadata.filter(m => !m.pivotTable);
 
   const entities = entityMetadatas.map(buildEntity);
   const relations = entityMetadatas
-    .flatMap((meta) =>
-      meta.props
-        .filter((p) => p.kind !== "scalar")
-        .map((p) => buildRelation(meta, p)),
-    )
+    .flatMap(meta => meta.props.filter(p => p.kind !== 'scalar').map(p => buildRelation(meta, p)))
     .filter((relation): relation is Relation => relation !== undefined);
 
   return { entities, relations };
 }
 
 function looksLikeMikroOrmOptions(value: unknown): value is MikroOrmOptions {
-  if (typeof value !== "object" || value === null) return false;
+  if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
-  return (
-    Array.isArray(v.entities) ||
-    Array.isArray(v.entitiesTs) ||
-    v.driver !== undefined
-  );
+  return Array.isArray(v.entities) || Array.isArray(v.entitiesTs) || v.driver !== undefined;
 }
 
 function looksLikeMikroOrmInstance(value: unknown): value is MikroOrmInstance {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as MikroOrmInstance).getMetadata === "function"
-  );
+  return typeof value === 'object' && value !== null && typeof (value as MikroOrmInstance).getMetadata === 'function';
 }
 
 function isThenable(value: unknown): value is Promise<unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { then?: unknown }).then === "function"
-  );
+  return typeof value === 'object' && value !== null && typeof (value as { then?: unknown }).then === 'function';
 }
 
 // Loads the target's own config file export: either a MikroORM options
@@ -433,10 +379,7 @@ async function resolveConfigExport(entryPath: string): Promise<unknown> {
   const outer = (mod as { default?: unknown }).default ?? mod;
   let resolved = isThenable(outer) ? await outer : outer;
 
-  if (
-    !looksLikeMikroOrmOptions(resolved) &&
-    !looksLikeMikroOrmInstance(resolved)
-  ) {
+  if (!looksLikeMikroOrmOptions(resolved) && !looksLikeMikroOrmInstance(resolved)) {
     const inner = (resolved as { default?: unknown } | undefined)?.default;
     resolved = isThenable(inner) ? await inner : (inner ?? resolved);
   }
@@ -449,7 +392,7 @@ function mapDirToCompiledPath(originalDir: string, build: TscBuild): string {
 }
 
 export const mikroormAdapter: ORMAdapter = {
-  name: "mikroorm",
+  name: 'mikroorm',
 
   async resolveEntry(input, cwd) {
     const absoluteInput = resolve(cwd, input);
@@ -471,17 +414,15 @@ export const mikroormAdapter: ORMAdapter = {
     loadDotEnvFiles();
 
     const targetRequire = createRequire(entry.path);
-    const core = targetRequire("@mikro-orm/core") as MikroOrmCoreModule;
+    const core = targetRequire('@mikro-orm/core') as MikroOrmCoreModule;
 
     // Routes MikroORM's own folder-based entity discovery through orm2erd's
     // tsx-based loader instead of a plain `import()`: needed even before
     // we know the config shape, since the entry module itself (or code it
     // eagerly calls) may trigger discovery as a side effect.
-    const importer = (id: string) =>
-      tsImport(id, pathToFileURL(entry.path).href);
+    const importer = (id: string) => tsImport(id, pathToFileURL(entry.path).href);
     core.Utils.dynamicImportProvider = importer;
-    (globalThis as { dynamicImportProvider?: unknown }).dynamicImportProvider =
-      importer;
+    (globalThis as { dynamicImportProvider?: unknown }).dynamicImportProvider = importer;
 
     const resolved = await resolveConfigExport(entry.path);
 
@@ -494,20 +435,13 @@ export const mikroormAdapter: ORMAdapter = {
       // being safe to run without a reachable database.
       orm = resolved;
     } else if (looksLikeMikroOrmOptions(resolved)) {
-      const baseDir = resolved.baseDir
-        ? resolve(dirname(entry.path), resolved.baseDir)
-        : dirname(entry.path);
+      const baseDir = resolved.baseDir ? resolve(dirname(entry.path), resolved.baseDir) : dirname(entry.path);
 
-      const tsEntries = (resolved.entitiesTs ?? []).filter(
-        (e): e is string => typeof e === "string",
+      const tsEntries = (resolved.entitiesTs ?? []).filter((e): e is string => typeof e === 'string');
+      const jsEntries = (resolved.entities ?? []).filter((e): e is string => typeof e === 'string');
+      const alreadyResolvedEntities = [...(resolved.entities ?? []), ...(resolved.entitiesTs ?? [])].filter(
+        e => typeof e !== 'string',
       );
-      const jsEntries = (resolved.entities ?? []).filter(
-        (e): e is string => typeof e === "string",
-      );
-      const alreadyResolvedEntities = [
-        ...(resolved.entities ?? []),
-        ...(resolved.entitiesTs ?? []),
-      ].filter((e) => typeof e !== "string");
 
       // v6 has no standalone public "discover these paths for me" helper
       // (that's a v7 addition): instead, directory-path strings are passed
@@ -519,25 +453,19 @@ export const mikroormAdapter: ORMAdapter = {
 
       try {
         if (tsEntries.length > 0) {
-          tscBuild = runTargetTsc(resolve(baseDir, tsEntries[0]), "MikroORM", [
-            "--experimentalDecorators",
-            "--emitDecoratorMetadata",
+          tscBuild = runTargetTsc(resolve(baseDir, tsEntries[0]), 'MikroORM', [
+            '--experimentalDecorators',
+            '--emitDecoratorMetadata',
           ]);
           try {
-            targetRequire("reflect-metadata");
+            targetRequire('reflect-metadata');
           } catch {
             // Optional: only needed by decorators relying on implicit
             // (emitDecoratorMetadata-inferred) property types.
           }
-          entityPathsOrClasses.push(
-            ...tsEntries.map((dir) =>
-              mapDirToCompiledPath(resolve(baseDir, dir), tscBuild!),
-            ),
-          );
+          entityPathsOrClasses.push(...tsEntries.map(dir => mapDirToCompiledPath(resolve(baseDir, dir), tscBuild!)));
         } else {
-          entityPathsOrClasses.push(
-            ...jsEntries.map((dir) => resolve(baseDir, dir)),
-          );
+          entityPathsOrClasses.push(...jsEntries.map(dir => resolve(baseDir, dir)));
         }
 
         orm = await core.MikroORM.init({
@@ -564,9 +492,7 @@ export const mikroormAdapter: ORMAdapter = {
     // MetadataStorage.js, not assumed from either's .d.ts).
     const all = orm.getMetadata().getAll();
     const allMetadata =
-      all instanceof Map
-        ? [...all.values()]
-        : Object.values(all as Record<string, MikroOrmEntityMetadata>);
+      all instanceof Map ? [...all.values()] : Object.values(all as Record<string, MikroOrmEntityMetadata>);
     return buildModel(allMetadata);
   },
 };

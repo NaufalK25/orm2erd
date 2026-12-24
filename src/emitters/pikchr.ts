@@ -1,8 +1,8 @@
-import type { Entity, ERDModel, Field, Relation } from "../core/model";
-import type { Emitter } from "./types";
-import { resolveRelationLabel } from "./label";
-import { buildNameResolver } from "./names";
-import type { RelationLabelMode, TypeMode } from "../core/format";
+import type { RelationLabelMode, TypeMode } from '../core/format';
+import type { Entity, ERDModel, Field, Relation } from '../core/model';
+import { resolveRelationLabel } from './label';
+import { buildNameResolver } from './names';
+import type { Emitter } from './types';
 
 // Pikchr has no table primitive, grouping, or auto-layout, and caps an object
 // at 5 text terms, so each entity is a field container plus a background box,
@@ -30,22 +30,17 @@ function fmt(inches: number): string {
  * `x = value` variables), so a sanitized/capitalized name is minted once and
  * deduped case-insensitively against every other entity's pair of names.
  */
-function buildPikchrIds(
-  entities: Entity[],
-): Map<string, { boxId: string; fieldsId: string }> {
+function buildPikchrIds(entities: Entity[]): Map<string, { boxId: string; fieldsId: string }> {
   const used = new Set<string>();
   const result = new Map<string, { boxId: string; fieldsId: string }>();
   for (const entity of entities) {
-    let base = entity.name.replace(/[^A-Za-z0-9_]/g, "_");
-    if (base.length === 0) base = "Entity";
+    let base = entity.name.replace(/[^A-Za-z0-9_]/g, '_');
+    if (base.length === 0) base = 'Entity';
     if (!/^[A-Za-z]/.test(base)) base = `E${base}`;
     base = base[0].toUpperCase() + base.slice(1);
     let candidate = base;
     let suffix = 1;
-    while (
-      used.has(candidate.toLowerCase()) ||
-      used.has(`${candidate}fields`.toLowerCase())
-    ) {
+    while (used.has(candidate.toLowerCase()) || used.has(`${candidate}fields`.toLowerCase())) {
       candidate = `${base}_${suffix++}`;
     }
     used.add(candidate.toLowerCase());
@@ -59,13 +54,9 @@ function buildPikchrIds(
 }
 
 function markerFor(field: Field): string {
-  return [
-    field.isPrimaryKey && "PK",
-    field.isForeignKey && "FK",
-    field.isUnique && "UQ",
-  ]
+  return [field.isPrimaryKey && 'PK', field.isForeignKey && 'FK', field.isUnique && 'UQ']
     .filter((c): c is string => Boolean(c))
-    .join(",");
+    .join(',');
 }
 
 // Canonical mode shows the bare word "enum" in the type column: enum
@@ -74,33 +65,23 @@ function markerFor(field: Field): string {
 // inline "enum(a, b)": Pikchr's field line is already the widest column so
 // keeping the type cell short helps padding stay sane.
 function typeLabelFor(field: Field, typeMode: TypeMode): string {
-  const base =
-    typeMode === "native"
-      ? field.nativeType
-      : field.type === "enum"
-        ? "enum"
-        : field.type;
-  return `${base}${field.isList ? "[]" : ""}`;
+  const base = typeMode === 'native' ? field.nativeType : field.type === 'enum' ? 'enum' : field.type;
+  return `${base}${field.isList ? '[]' : ''}`;
 }
 
-function restFor(
-  field: Field,
-  typeMode: TypeMode,
-  fieldAlias: string | undefined,
-): string {
-  let rest = field.isNullable ? "NULL" : "NOT NULL";
-  if (field.defaultValue)
-    rest += ` DEFAULT ${s(field.defaultValue.replaceAll('"', "'"))}`;
-  if (typeMode !== "native") rest += ` (${s(field.nativeType)})`;
+function restFor(field: Field, typeMode: TypeMode, fieldAlias: string | undefined): string {
+  let rest = field.isNullable ? 'NULL' : 'NOT NULL';
+  if (field.defaultValue) rest += ` DEFAULT ${s(field.defaultValue.replaceAll('"', "'"))}`;
+  if (typeMode !== 'native') rest += ` (${s(field.nativeType)})`;
   if (field.enumValues && field.enumValues.length > 0) {
-    rest += ` [${field.enumValues.map(s).join("|")}]`;
+    rest += ` [${field.enumValues.map(s).join('|')}]`;
   }
   if (fieldAlias) rest += ` · alias: ${s(fieldAlias)}`;
   if (field.description) rest += ` · ${s(field.description)}`;
   return rest;
 }
 
-type LineKind = "header" | "italic" | "mono" | "rule";
+type LineKind = 'header' | 'italic' | 'mono' | 'rule';
 interface RenderLine {
   text: string;
   style: string;
@@ -145,9 +126,7 @@ function cumulativeCenters(sizes: number[], gap: number): number[] {
   const centers: number[] = [];
   for (let i = 0; i < sizes.length; i++) {
     const half = sizes[i] / 2;
-    centers.push(
-      i === 0 ? half : centers[i - 1] + sizes[i - 1] / 2 + gap + half,
-    );
+    centers.push(i === 0 ? half : centers[i - 1] + sizes[i - 1] / 2 + gap + half);
   }
   return centers;
 }
@@ -162,18 +141,16 @@ function pickEdges(
   fromRow: number,
   toCol: number,
   toRow: number,
-): { fromEdge: "e" | "w" | "n" | "s"; toEdge: "e" | "w" | "n" | "s" } {
+): { fromEdge: 'e' | 'w' | 'n' | 's'; toEdge: 'e' | 'w' | 'n' | 's' } {
   const colDiff = toCol - fromCol;
   const rowDiff = toRow - fromRow;
-  const fromEdge =
-    colDiff > 0 ? "e" : colDiff < 0 ? "w" : rowDiff > 0 ? "s" : "n";
-  const toEdge =
-    rowDiff > 0 ? "n" : rowDiff < 0 ? "s" : colDiff > 0 ? "w" : "e";
+  const fromEdge = colDiff > 0 ? 'e' : colDiff < 0 ? 'w' : rowDiff > 0 ? 's' : 'n';
+  const toEdge = rowDiff > 0 ? 'n' : rowDiff < 0 ? 's' : colDiff > 0 ? 'w' : 'e';
   return { fromEdge, toEdge };
 }
 
 function pairKey(a: string, b: string): string {
-  return [a, b].toSorted().join(" ");
+  return [a, b].toSorted().join(' ');
 }
 
 /**
@@ -187,54 +164,40 @@ function computeLabels(
   names: ReturnType<typeof buildNameResolver>,
   relationLabelMode: RelationLabelMode,
 ): { aboveLabel: string; belowLabel: string } {
-  const resolvedLabel = resolveRelationLabel(
-    model,
-    rel,
-    names,
-    relationLabelMode,
-  );
-  const aboveLabel = resolvedLabel
-    ? `${rel.type} · ${resolvedLabel}`
-    : rel.type;
+  const resolvedLabel = resolveRelationLabel(model, rel, names, relationLabelMode);
+  const aboveLabel = resolvedLabel ? `${rel.type} · ${resolvedLabel}` : rel.type;
 
   let belowLabel: string;
   if (rel.fromColumn && rel.toColumn) {
-    const fromEntity = model.entities.find((e) => e.name === rel.from);
-    const toEntity = model.entities.find((e) => e.name === rel.to);
-    const fromColumnId = fromEntity
-      ? names.fieldIdByName(fromEntity, rel.fromColumn)
-      : rel.fromColumn;
-    const toColumnId = toEntity
-      ? names.fieldIdByName(toEntity, rel.toColumn)
-      : rel.toColumn;
-    const actions = [
-      rel.onDelete && `onDelete: ${rel.onDelete}`,
-      rel.onUpdate && `onUpdate: ${rel.onUpdate}`,
-    ].filter((a): a is string => Boolean(a));
-    belowLabel = `FK ${names.entityId(rel.to)}.${toColumnId} -> ${names.entityId(rel.from)}.${fromColumnId}${actions.length > 0 ? " · " + actions.join(" · ") : ""}`;
+    const fromEntity = model.entities.find(e => e.name === rel.from);
+    const toEntity = model.entities.find(e => e.name === rel.to);
+    const fromColumnId = fromEntity ? names.fieldIdByName(fromEntity, rel.fromColumn) : rel.fromColumn;
+    const toColumnId = toEntity ? names.fieldIdByName(toEntity, rel.toColumn) : rel.toColumn;
+    const actions = [rel.onDelete && `onDelete: ${rel.onDelete}`, rel.onUpdate && `onUpdate: ${rel.onUpdate}`].filter(
+      (a): a is string => Boolean(a),
+    );
+    belowLabel = `FK ${names.entityId(rel.to)}.${toColumnId} -> ${names.entityId(rel.from)}.${fromColumnId}${actions.length > 0 ? ' · ' + actions.join(' · ') : ''}`;
   } else {
     // Unresolvable FK columns (e.g. an implicit many-to-many join table
     // isn't a modeled entity): dashed below is the visual flag for this,
     // same reasoning as the reference sample's Legend note.
     belowLabel =
-      rel.type === "n-n"
-        ? "many-to-many via an implicit join table (columns not modeled)"
-        : "columns not modeled";
+      rel.type === 'n-n' ? 'many-to-many via an implicit join table (columns not modeled)' : 'columns not modeled';
   }
 
   return { aboveLabel, belowLabel };
 }
 
 export const pikchrEmitter: Emitter = {
-  format: "pikchr",
-  fileExtension: "pikchr",
+  format: 'pikchr',
+  fileExtension: 'pikchr',
   emit(model, options) {
     const {
       typeMode,
-      nameMode = "model",
-      relationLabelMode = "both",
-      caseMode = "preserve",
-      inflectMode = "preserve",
+      nameMode = 'model',
+      relationLabelMode = 'both',
+      caseMode = 'preserve',
+      inflectMode = 'preserve',
     } = options;
     const names = buildNameResolver(model, nameMode, caseMode, inflectMode);
     const ids = buildPikchrIds(model.entities);
@@ -247,43 +210,42 @@ export const pikchrEmitter: Emitter = {
       const lines: RenderLine[] = [];
       lines.push({
         text: names.entityId(entity.name),
-        style: "bold big",
-        kind: "header",
+        style: 'bold big',
+        kind: 'header',
       });
       const entityAlias = names.entityAlias(entity.name);
       if (entityAlias) {
         lines.push({
           text: `(model: ${s(entityAlias)})`,
-          style: "italic small",
-          kind: "italic",
+          style: 'italic small',
+          kind: 'italic',
         });
       }
       if (entity.description) {
         lines.push({
           text: s(entity.description),
-          style: "italic small",
-          kind: "italic",
+          style: 'italic small',
+          kind: 'italic',
         });
       }
 
-      const rows = entity.fields.map((field) => ({
+      const rows = entity.fields.map(field => ({
         marker: markerFor(field),
         name: names.fieldId(field),
         type: typeLabelFor(field, typeMode),
         rest: restFor(field, typeMode, names.fieldAlias(field)),
       }));
-      const markerW = Math.max(0, ...rows.map((r) => r.marker.length));
-      const nameW = Math.max(0, ...rows.map((r) => r.name.length));
-      const typeW = Math.max(0, ...rows.map((r) => r.type.length));
+      const markerW = Math.max(0, ...rows.map(r => r.marker.length));
+      const nameW = Math.max(0, ...rows.map(r => r.name.length));
+      const typeW = Math.max(0, ...rows.map(r => r.type.length));
       // No marker column at all (no field in this entity is PK/FK/UQ) omits
       // both the column and its separator space, rather than leaving a
       // stray leading space on every field line.
-      const fieldTexts = rows.map((r) => {
-        const markerPrefix = markerW > 0 ? `${r.marker.padEnd(markerW)} ` : "";
+      const fieldTexts = rows.map(r => {
+        const markerPrefix = markerW > 0 ? `${r.marker.padEnd(markerW)} ` : '';
         return `${markerPrefix}${r.name.padEnd(nameW)} ${r.type.padEnd(typeW)} ${r.rest}`.trimEnd();
       });
-      for (const text of fieldTexts)
-        lines.push({ text, style: "mono small", kind: "mono" });
+      for (const text of fieldTexts) lines.push({ text, style: 'mono small', kind: 'mono' });
 
       // Composite PK/uniques/plain-or-unique indexes only: single-column
       // PK/unique already show inline via each field's marker column, same
@@ -291,36 +253,25 @@ export const pikchrEmitter: Emitter = {
       // carry what a per-field boolean can't express).
       const compositeLines: string[] = [];
       if (entity.primaryKey && entity.primaryKey.length > 0) {
-        compositeLines.push(
-          `PK (${entity.primaryKey.map((f) => s(names.fieldIdByName(entity, f))).join(", ")})`,
-        );
+        compositeLines.push(`PK (${entity.primaryKey.map(f => s(names.fieldIdByName(entity, f))).join(', ')})`);
       }
       for (const group of entity.uniques ?? []) {
-        compositeLines.push(
-          `UNIQUE (${group.map((f) => s(names.fieldIdByName(entity, f))).join(", ")})`,
-        );
+        compositeLines.push(`UNIQUE (${group.map(f => s(names.fieldIdByName(entity, f))).join(', ')})`);
       }
       for (const idx of entity.indexes ?? []) {
-        const cols = idx.fields
-          .map((f) => s(names.fieldIdByName(entity, f)))
-          .join(", ");
-        const namePart = idx.name ? ` ${s(idx.name)}` : "";
-        compositeLines.push(
-          `${idx.isUnique ? "UNIQUE INDEX" : "INDEX"}${namePart} (${cols})`,
-        );
+        const cols = idx.fields.map(f => s(names.fieldIdByName(entity, f))).join(', ');
+        const namePart = idx.name ? ` ${s(idx.name)}` : '';
+        compositeLines.push(`${idx.isUnique ? 'UNIQUE INDEX' : 'INDEX'}${namePart} (${cols})`);
       }
       if (compositeLines.length > 0) {
-        const ruleLen = Math.max(
-          10,
-          Math.round(Math.max(20, ...fieldTexts.map((t) => t.length)) / 2),
-        );
+        const ruleLen = Math.max(10, Math.round(Math.max(20, ...fieldTexts.map(t => t.length)) / 2));
         lines.push({
-          text: Array.from({ length: ruleLen }, () => "-").join(" "),
-          style: "small",
-          kind: "rule",
+          text: Array.from({ length: ruleLen }, () => '-').join(' '),
+          style: 'small',
+          kind: 'rule',
         });
         for (const text of compositeLines) {
-          lines.push({ text, style: "italic mono small", kind: "mono" });
+          lines.push({ text, style: 'italic mono small', kind: 'mono' });
         }
       }
 
@@ -332,10 +283,7 @@ export const pikchrEmitter: Emitter = {
     // reference). Column/row extents are each entity's own estimated size,
     // not a single global guess, so the grid scales with actual content
     // instead of a fixed spacing constant that only fits one demo schema.
-    const columns = Math.max(
-      1,
-      Math.ceil(Math.sqrt(model.entities.length || 1)),
-    );
+    const columns = Math.max(1, Math.ceil(Math.sqrt(model.entities.length || 1)));
     const rowCount = Math.max(1, Math.ceil(model.entities.length / columns));
     const cellFor = new Map<string, { col: number; row: number }>();
     const sizeFor = new Map<string, { width: number; height: number }>();
@@ -361,17 +309,8 @@ export const pikchrEmitter: Emitter = {
     let maxLabelChars = 0;
     for (const rel of model.relations) {
       if (!ids.get(rel.from) || !ids.get(rel.to)) continue;
-      const { aboveLabel, belowLabel } = computeLabels(
-        model,
-        rel,
-        names,
-        relationLabelMode,
-      );
-      maxLabelChars = Math.max(
-        maxLabelChars,
-        aboveLabel.length,
-        belowLabel.length,
-      );
+      const { aboveLabel, belowLabel } = computeLabels(model, rel, names, relationLabelMode);
+      maxLabelChars = Math.max(maxLabelChars, aboveLabel.length, belowLabel.length);
     }
     const gapIn = Math.max(MIN_GAP_IN, maxLabelChars * LABEL_CHAR_W_IN + 0.6);
 
@@ -386,31 +325,30 @@ export const pikchrEmitter: Emitter = {
     }
 
     const out: string[] = [
-      "// Generated by orm2erd.",
-      "",
-      "oneToOneColor = 0x2E7D32",
-      "oneToManyColor = 0x1565C0",
-      "manyToManyColor = 0xAD1457",
-      "entityFill = 0xF5F5F5",
-      "",
-      "// Entities",
+      '// Generated by orm2erd.',
+      '',
+      'oneToOneColor = 0x2E7D32',
+      'oneToManyColor = 0x1565C0',
+      'manyToManyColor = 0xAD1457',
+      'entityFill = 0xF5F5F5',
+      '',
+      '// Entities',
     ];
 
     for (const entity of model.entities) {
       const { boxId, fieldsId } = ids.get(entity.name)!;
       const lines = renderFor.get(entity.name)!;
       const pos = positionFor.get(entity.name)!;
-      out.push(`${fieldsId}: [`, "    down");
-      for (const line of lines)
-        out.push(`    text "${s(line.text)}" ${line.style}`);
+      out.push(`${fieldsId}: [`, '    down');
+      for (const line of lines) out.push(`    text "${s(line.text)}" ${line.style}`);
       out.push(`] at (${fmt(pos.x)}in, ${fmt(pos.y)}in)`);
       out.push(
         `${boxId}: box fill entityFill behind ${fieldsId} at ${fieldsId}.center width ${fieldsId}.width+0.3in height ${fieldsId}.height+0.3in`,
       );
-      out.push("");
+      out.push('');
     }
 
-    out.push("// Relationships");
+    out.push('// Relationships');
     const pairCounts = new Map<string, number>();
     const selfLoopCounts = new Map<string, number>();
     for (const rel of model.relations) {
@@ -420,19 +358,9 @@ export const pikchrEmitter: Emitter = {
       const fromCell = cellFor.get(rel.from)!;
       const toCell = cellFor.get(rel.to)!;
 
-      const { aboveLabel, belowLabel } = computeLabels(
-        model,
-        rel,
-        names,
-        relationLabelMode,
-      );
+      const { aboveLabel, belowLabel } = computeLabels(model, rel, names, relationLabelMode);
 
-      const colorVar =
-        rel.type === "1-1"
-          ? "oneToOneColor"
-          : rel.type === "1-n"
-            ? "oneToManyColor"
-            : "manyToManyColor";
+      const colorVar = rel.type === '1-1' ? 'oneToOneColor' : rel.type === '1-n' ? 'oneToManyColor' : 'manyToManyColor';
       const dashed = !rel.fromColumn || !rel.toColumn;
 
       let path: string;
@@ -451,12 +379,7 @@ export const pikchrEmitter: Emitter = {
         const key = pairKey(rel.from, rel.to);
         const occurrence = pairCounts.get(key) ?? 0;
         pairCounts.set(key, occurrence + 1);
-        const { fromEdge, toEdge } = pickEdges(
-          fromCell.col,
-          fromCell.row,
-          toCell.col,
-          toCell.row,
-        );
+        const { fromEdge, toEdge } = pickEdges(fromCell.col, fromCell.row, toCell.col, toCell.row);
         if (occurrence === 0) {
           path = `from ${fromIds.boxId}.${fromEdge} to ${toIds.boxId}.${toEdge}`;
         } else {
@@ -465,24 +388,24 @@ export const pikchrEmitter: Emitter = {
           // perpendicular side instead, offset further per occurrence, same
           // idea as the reference's "posts (last edited)" relation.
           const offset = fmt(0.5 * occurrence);
-          if (fromEdge === "e" || fromEdge === "w") {
+          if (fromEdge === 'e' || fromEdge === 'w') {
             // Move sideways before dropping into the target: a second vertical move at
             // `.n`'s x re-enters the source box when the target is shorter on the same
             // row (seen clipping through the source in a real render).
-            const dir = toCell.col >= fromCell.col ? "right" : "left";
+            const dir = toCell.col >= fromCell.col ? 'right' : 'left';
             path = `from ${fromIds.boxId}.n then up ${offset}in then ${dir} until even with ${toIds.boxId}.n then to ${toIds.boxId}.n`;
           } else {
-            const dir = toCell.col >= fromCell.col ? "right" : "left";
+            const dir = toCell.col >= fromCell.col ? 'right' : 'left';
             path = `from ${fromIds.boxId}.w then left ${offset}in then ${dir} until even with ${toIds.boxId}.w then to ${toIds.boxId}.w`;
           }
         }
       }
 
       out.push(
-        `arrow ${path}${dashed ? " dashed" : ""} color ${colorVar} "${s(aboveLabel)}" above "${s(belowLabel)}" below small italic`,
+        `arrow ${path}${dashed ? ' dashed' : ''} color ${colorVar} "${s(aboveLabel)}" above "${s(belowLabel)}" below small italic`,
       );
     }
 
-    return out.join("\n");
+    return out.join('\n');
   },
 };

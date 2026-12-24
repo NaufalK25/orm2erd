@@ -13,12 +13,11 @@ interface HintRule {
 const RULES: HintRule[] = [
   {
     pattern: /Cannot find module ['"]([^'"]+)['"]/,
-    hint: (match) =>
+    hint: match =>
       `Missing dependency "${match[1]}" in the target project. orm2erd imports its code directly, so its own dependencies must be installed too (run "npm install" there).`,
   },
   {
-    pattern:
-      /Reflect\.getMetadata is not a function|Reflect\.decorate is not a function/,
+    pattern: /Reflect\.getMetadata is not a function|Reflect\.decorate is not a function/,
     hint: () =>
       `This looks like TypeORM decorators running without "reflect-metadata" loaded. Check that the entry file (or one it imports) has \`import "reflect-metadata"\` at the very top.`,
   },
@@ -34,7 +33,7 @@ const RULES: HintRule[] = [
   },
   {
     pattern: /Please provide either 'type' or 'entity' attribute in (\S+)/,
-    hint: (match) =>
+    hint: match =>
       `MikroORM property "${match[1]}" has no explicit type and relies on "emitDecoratorMetadata" reflection to infer it, which orm2erd's lightweight TS transform doesn't emit. Add an explicit \`type\`/\`entity\` option to that property's decorator, or configure @mikro-orm/reflection's TsMorphMetadataProvider in the target's own config.`,
   },
   {
@@ -43,8 +42,7 @@ const RULES: HintRule[] = [
       `This looks like a MikroORM decorator running under the wrong calling convention. Check that a tsconfig.json with "experimentalDecorators": true is discoverable above the entity files (and, if you're relying on implicit property types, "emitDecoratorMetadata": true too).`,
   },
   {
-    pattern:
-      /is not defined in ES module scope|Unexpected token ['"]export['"]|require is not defined/,
+    pattern: /is not defined in ES module scope|Unexpected token ['"]export['"]|require is not defined/,
     hint: () =>
       `This looks like a CommonJS/ESM mismatch. Check the target project's package.json "type" field (or the entry file's extension, e.g. .cjs/.mjs) against how the file is actually written.`,
   },
@@ -52,7 +50,7 @@ const RULES: HintRule[] = [
 
 export function friendlyImportHint(err: unknown): string | undefined {
   if (!(err instanceof Error)) return undefined;
-  const haystack = `${err.message}\n${err.stack ?? ""}`;
+  const haystack = `${err.message}\n${err.stack ?? ''}`;
   for (const rule of RULES) {
     const match = haystack.match(rule.pattern);
     if (match) return rule.hint(match);

@@ -1,15 +1,5 @@
 export type CanonicalType =
-  | "string"
-  | "int"
-  | "float"
-  | "decimal"
-  | "boolean"
-  | "datetime"
-  | "json"
-  | "bytes"
-  | "bigint"
-  | "enum"
-  | "unknown";
+  'string' | 'int' | 'float' | 'decimal' | 'boolean' | 'datetime' | 'json' | 'bytes' | 'bigint' | 'enum' | 'unknown';
 
 /** A single column/attribute on an `Entity`. */
 export interface Field {
@@ -37,8 +27,7 @@ export interface Index {
   name?: string;
 }
 
-export type RelationAction =
-  "cascade" | "restrict" | "set null" | "no action" | "set default";
+export type RelationAction = 'cascade' | 'restrict' | 'set null' | 'no action' | 'set default';
 
 /** A table/collection in the schema. */
 export interface Entity {
@@ -65,7 +54,7 @@ export interface Entity {
 export interface Relation {
   from: string;
   to: string;
-  type: "1-1" | "1-n" | "n-n";
+  type: '1-1' | '1-n' | 'n-n';
   fieldName?: string;
   // Whether `fromColumn`/`toColumn` land on the FK-holding side or the
   // referenced side isn't fixed by `type`: each adapter works this out

@@ -1,8 +1,8 @@
-import type { Entity, Field } from "../core/model";
-import type { Emitter } from "./types";
-import type { TypeMode } from "../core/format";
-import { resolveRelationLabel } from "./label";
-import { buildNameResolver, type NameResolver } from "./names";
+import type { TypeMode } from '../core/format';
+import type { Entity, Field } from '../core/model';
+import { resolveRelationLabel } from './label';
+import { buildNameResolver, type NameResolver } from './names';
+import type { Emitter } from './types';
 
 // .drawio is absolute-positioned XML with no auto-layout, so emit() places
 // every entity. Style strings, table/row/cell nesting and cardinality markers
@@ -23,7 +23,7 @@ const CHAR_W = 7;
 const HEADER_CHAR_W = 8;
 
 const TABLE_STYLE =
-  "shape=table;startSize=30;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;";
+  'shape=table;startSize=30;container=1;collapsible=1;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;';
 
 const rowStyle = (isFirst: boolean): string =>
   `shape=partialRectangle;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;pointerEvents=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=${isFirst ? 1 : 0};`;
@@ -33,23 +33,19 @@ const rowStyle = (isFirst: boolean): string =>
 // app-generated files convey FK-ness only through the "FK1"/"FK2" marker
 // text, despite third-party guides claiming an italic convention.
 const keyStyle = (isPk: boolean): string =>
-  `shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;${isPk ? "fontStyle=1;" : ""}overflow=hidden;`;
+  `shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;${isPk ? 'fontStyle=1;' : ''}overflow=hidden;`;
 
 const nameStyle = (isPk: boolean): string =>
-  `shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;${isPk ? "fontStyle=5;" : ""}overflow=hidden;`;
+  `shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;align=left;spacingLeft=6;${isPk ? 'fontStyle=5;' : ''}overflow=hidden;`;
 
 /** XML attribute-text escaping: `&` first, or the later replacements get double-escaped. */
 function esc(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
 function typeLabelFor(field: Field, typeMode: TypeMode): string {
-  const base = typeMode === "native" ? field.nativeType : field.type;
-  return `${base.toUpperCase()}${field.isList ? "[]" : ""}`;
+  const base = typeMode === 'native' ? field.nativeType : field.type;
+  return `${base.toUpperCase()}${field.isList ? '[]' : ''}`;
 }
 
 /**
@@ -58,25 +54,17 @@ function typeLabelFor(field: Field, typeMode: TypeMode): string {
  * cell's value the same way the reference sample does
  * (`"customer_id INT NOT NULL"`).
  */
-function fieldTextFor(
-  field: Field,
-  names: NameResolver,
-  typeMode: TypeMode,
-): string {
-  const parts = [
-    names.fieldId(field),
-    typeLabelFor(field, typeMode),
-    field.isNullable ? "NULL" : "NOT NULL",
-  ];
-  if (field.isUnique) parts.push("UNIQUE");
+function fieldTextFor(field: Field, names: NameResolver, typeMode: TypeMode): string {
+  const parts = [names.fieldId(field), typeLabelFor(field, typeMode), field.isNullable ? 'NULL' : 'NOT NULL'];
+  if (field.isUnique) parts.push('UNIQUE');
   if (field.enumValues && field.enumValues.length > 0) {
-    parts.push(`[${field.enumValues.join("|")}]`);
+    parts.push(`[${field.enumValues.join('|')}]`);
   }
   if (field.defaultValue) parts.push(`DEFAULT ${field.defaultValue}`);
   const alias = names.fieldAlias(field);
   if (alias) parts.push(`(${alias})`);
   if (field.description) parts.push(`· ${field.description}`);
-  return parts.join(" ");
+  return parts.join(' ');
 }
 
 interface Row {
@@ -88,21 +76,14 @@ interface Row {
   fieldName?: string;
 }
 
-function buildRows(
-  entity: Entity,
-  names: NameResolver,
-  typeMode: TypeMode,
-): Row[] {
+function buildRows(entity: Entity, names: NameResolver, typeMode: TypeMode): Row[] {
   let fkIndex = 0;
-  const rows: Row[] = entity.fields.map((field) => {
+  const rows: Row[] = entity.fields.map(field => {
     // Composite PK members already carry isPrimaryKey per-field, so
     // entity.primaryKey needs no separate handling here.
-    const marker = [
-      field.isPrimaryKey && "PK",
-      field.isForeignKey && `FK${++fkIndex}`,
-    ]
+    const marker = [field.isPrimaryKey && 'PK', field.isForeignKey && `FK${++fkIndex}`]
       .filter((m): m is string => Boolean(m))
-      .join(", ");
+      .join(', ');
     return {
       marker,
       text: fieldTextFor(field, names, typeMode),
@@ -117,19 +98,17 @@ function buildRows(
   // relations anchor by field name so trailing rows can't be hit.
   for (const group of entity.uniques ?? []) {
     rows.push({
-      marker: "",
+      marker: '',
       isPk: false,
-      text: `UNIQUE (${group.map((f) => names.fieldIdByName(entity, f)).join(", ")})`,
+      text: `UNIQUE (${group.map(f => names.fieldIdByName(entity, f)).join(', ')})`,
     });
   }
   for (const index of entity.indexes ?? []) {
-    const cols = index.fields
-      .map((f) => names.fieldIdByName(entity, f))
-      .join(", ");
+    const cols = index.fields.map(f => names.fieldIdByName(entity, f)).join(', ');
     rows.push({
-      marker: "",
+      marker: '',
       isPk: false,
-      text: `${index.isUnique ? "UNIQUE INDEX" : "INDEX"}${index.name ? ` ${index.name}` : ""} (${cols})`,
+      text: `${index.isUnique ? 'UNIQUE INDEX' : 'INDEX'}${index.name ? ` ${index.name}` : ''} (${cols})`,
     });
   }
 
@@ -138,25 +117,25 @@ function buildRows(
 
 /** §4.2: `to` is always the FK-holding child side, and the child end is always optional. */
 function arrowsFor(type: string, isFromOptional?: boolean) {
-  if (type === "n-n") {
-    return { start: "ERzeroToMany", end: "ERzeroToMany" };
+  if (type === 'n-n') {
+    return { start: 'ERzeroToMany', end: 'ERzeroToMany' };
   }
   return {
-    start: isFromOptional ? "ERzeroToOne" : "ERmandOne",
-    end: type === "1-1" ? "ERzeroToOne" : "ERzeroToMany",
+    start: isFromOptional ? 'ERzeroToOne' : 'ERmandOne',
+    end: type === '1-1' ? 'ERzeroToOne' : 'ERzeroToMany',
   };
 }
 
 export const drawioEmitter: Emitter = {
-  format: "drawio",
-  fileExtension: "drawio",
+  format: 'drawio',
+  fileExtension: 'drawio',
   emit(model, options) {
     const {
       typeMode,
-      nameMode = "model",
-      relationLabelMode = "both",
-      caseMode = "preserve",
-      inflectMode = "preserve",
+      nameMode = 'model',
+      relationLabelMode = 'both',
+      caseMode = 'preserve',
+      inflectMode = 'preserve',
     } = options;
     const names = buildNameResolver(model, nameMode, caseMode, inflectMode);
 
@@ -181,10 +160,10 @@ export const drawioEmitter: Emitter = {
         entity.description && `· ${entity.description}`,
       ]
         .filter((p): p is string => Boolean(p))
-        .join(" ");
+        .join(' ');
       const textWidth = Math.max(
         header.length * HEADER_CHAR_W,
-        ...rows.map((r) => KEY_W + (r.marker.length + r.text.length) * CHAR_W),
+        ...rows.map(r => KEY_W + (r.marker.length + r.text.length) * CHAR_W),
       );
       return {
         id: `e${i}`,
@@ -212,28 +191,19 @@ export const drawioEmitter: Emitter = {
     tables.forEach((table, i) => {
       const col = i % columns;
       const row = Math.floor(i / columns);
-      table.x =
-        ORIGIN + colWidths.slice(0, col).reduce((sum, w) => sum + w + GAP_X, 0);
-      table.y =
-        ORIGIN +
-        rowHeights.slice(0, row).reduce((sum, h) => sum + h + GAP_Y, 0);
+      table.x = ORIGIN + colWidths.slice(0, col).reduce((sum, w) => sum + w + GAP_X, 0);
+      table.y = ORIGIN + rowHeights.slice(0, row).reduce((sum, h) => sum + h + GAP_Y, 0);
     });
 
-    const pageWidth = Math.max(
-      850,
-      ORIGIN * 2 + colWidths.reduce((sum, w) => sum + w + GAP_X, -GAP_X),
-    );
-    const pageHeight = Math.max(
-      1100,
-      ORIGIN * 2 + rowHeights.reduce((sum, h) => sum + h + GAP_Y, -GAP_Y),
-    );
+    const pageWidth = Math.max(850, ORIGIN * 2 + colWidths.reduce((sum, w) => sum + w + GAP_X, -GAP_X));
+    const pageHeight = Math.max(1100, ORIGIN * 2 + rowHeights.reduce((sum, h) => sum + h + GAP_Y, -GAP_Y));
 
     const out: string[] = [
-      "<!-- Generated by orm2erd. -->",
+      '<!-- Generated by orm2erd. -->',
       '<mxfile host="app.diagrams.net">',
       '  <diagram id="orm2erd" name="ERD">',
       `    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="${pageWidth}" pageHeight="${pageHeight}" math="0" shadow="0">`,
-      "      <root>",
+      '      <root>',
       '        <mxCell id="0" />',
       '        <mxCell id="1" parent="0" />',
     ];
@@ -242,27 +212,25 @@ export const drawioEmitter: Emitter = {
       out.push(
         `        <mxCell id="${table.id}" value="${esc(table.header)}" style="${TABLE_STYLE}" vertex="1" parent="1">`,
         `          <mxGeometry x="${table.x}" y="${table.y}" width="${table.width}" height="${table.height}" as="geometry" />`,
-        "        </mxCell>",
+        '        </mxCell>',
       );
       table.rows.forEach((row, r) => {
         const rowId = `${table.id}_r${r}`;
         out.push(
           `        <mxCell id="${rowId}" style="${rowStyle(r === 0)}" vertex="1" parent="${table.id}">`,
           `          <mxGeometry y="${HEADER_H + r * ROW_H}" width="${table.width}" height="${ROW_H}" as="geometry" />`,
-          "        </mxCell>",
+          '        </mxCell>',
           `        <mxCell id="${rowId}_key" value="${esc(row.marker)}" style="${keyStyle(row.isPk)}" vertex="1" parent="${rowId}">`,
           `          <mxGeometry width="${KEY_W}" height="${ROW_H}" as="geometry" />`,
-          "        </mxCell>",
+          '        </mxCell>',
           `        <mxCell id="${rowId}_name" value="${esc(row.text)}" style="${nameStyle(row.isPk)}" vertex="1" parent="${rowId}">`,
           `          <mxGeometry x="${KEY_W}" width="${table.width - KEY_W}" height="${ROW_H}" as="geometry" />`,
-          "        </mxCell>",
+          '        </mxCell>',
         );
       });
     }
 
-    const tableByEntity = new Map(
-      model.entities.map((entity, i) => [entity.name, tables[i]]),
-    );
+    const tableByEntity = new Map(model.entities.map((entity, i) => [entity.name, tables[i]]));
     /**
      * Edges dock to a specific *row* cell, so a relation endpoint resolves to
      * the row of its FK/referenced column. `fromColumn`/`toColumn` are
@@ -270,17 +238,11 @@ export const drawioEmitter: Emitter = {
      * on `Row.fieldName`. Falls back to the PK row, then the first row, then
      * the table cell itself for an entity with no fields at all.
      */
-    const anchor = (
-      entityName: string,
-      column?: string,
-    ): string | undefined => {
+    const anchor = (entityName: string, column?: string): string | undefined => {
       const table = tableByEntity.get(entityName);
       if (!table) return undefined;
-      const byColumn = column
-        ? table.rows.findIndex((r) => r.fieldName === column)
-        : -1;
-      const index =
-        byColumn >= 0 ? byColumn : table.rows.findIndex((r) => r.isPk);
+      const byColumn = column ? table.rows.findIndex(r => r.fieldName === column) : -1;
+      const index = byColumn >= 0 ? byColumn : table.rows.findIndex(r => r.isPk);
       if (index >= 0) return `${table.id}_r${index}`;
       return table.rows.length > 0 ? `${table.id}_r0` : table.id;
     };
@@ -296,17 +258,12 @@ export const drawioEmitter: Emitter = {
         '          <mxGeometry width="100" height="100" relative="1" as="geometry">',
         '            <mxPoint x="0" y="0" as="sourcePoint" />',
         '            <mxPoint x="0" y="0" as="targetPoint" />',
-        "          </mxGeometry>",
-        "        </mxCell>",
+        '          </mxGeometry>',
+        '        </mxCell>',
       );
     });
 
-    out.push(
-      "      </root>",
-      "    </mxGraphModel>",
-      "  </diagram>",
-      "</mxfile>",
-    );
-    return out.join("\n");
+    out.push('      </root>', '    </mxGraphModel>', '  </diagram>', '</mxfile>');
+    return out.join('\n');
   },
 };

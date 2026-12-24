@@ -1,14 +1,12 @@
-import { readFile } from "node:fs/promises";
+import { readFile } from 'node:fs/promises';
 
-export type CheckStatus = "ok" | "drift" | "missing";
+export type CheckStatus = 'ok' | 'drift' | 'missing';
 
 // One line of a diff. A "change" is a line present in both versions but edited
 // (kept as a before/after pair); "add"/"remove" are lines that exist on only
 // one side.
 export type DiffRow =
-  | { kind: "add"; line: string }
-  | { kind: "remove"; line: string }
-  | { kind: "change"; before: string; after: string };
+  { kind: 'add'; line: string } | { kind: 'remove'; line: string } | { kind: 'change'; before: string; after: string };
 
 export interface CheckResult {
   path: string;
@@ -20,10 +18,10 @@ export interface CheckResult {
 // don't report false drift. Deliberately does NOT touch interior whitespace:
 // real content drift must still surface.
 export function normalize(content: string): string {
-  return content.replace(/\r\n/g, "\n").replace(/\n+$/, "");
+  return content.replace(/\r\n/g, '\n').replace(/\n+$/, '');
 }
 
-type DiffOpType = "common" | "removed" | "added";
+type DiffOpType = 'common' | 'removed' | 'added';
 
 interface DiffOp {
   type: DiffOpType;
@@ -39,15 +37,10 @@ function lcsDiff(a: string[], b: string[]): DiffOp[] {
   const m = b.length;
 
   // dp[i][j] = LCS length of a[i..] and b[j..].
-  const dp: number[][] = Array.from({ length: n + 1 }, () =>
-    Array.from({ length: m + 1 }, () => 0),
-  );
+  const dp: number[][] = Array.from({ length: n + 1 }, () => Array.from({ length: m + 1 }, () => 0));
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
-      dp[i][j] =
-        a[i] === b[j]
-          ? dp[i + 1][j + 1] + 1
-          : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
     }
   }
 
@@ -56,17 +49,17 @@ function lcsDiff(a: string[], b: string[]): DiffOp[] {
   let j = 0;
   while (i < n && j < m) {
     if (a[i] === b[j]) {
-      ops.push({ type: "common", value: a[i] });
+      ops.push({ type: 'common', value: a[i] });
       i++;
       j++;
     } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-      ops.push({ type: "removed", value: a[i++] });
+      ops.push({ type: 'removed', value: a[i++] });
     } else {
-      ops.push({ type: "added", value: b[j++] });
+      ops.push({ type: 'added', value: b[j++] });
     }
   }
-  while (i < n) ops.push({ type: "removed", value: a[i++] });
-  while (j < m) ops.push({ type: "added", value: b[j++] });
+  while (i < n) ops.push({ type: 'removed', value: a[i++] });
+  while (j < m) ops.push({ type: 'added', value: b[j++] });
 
   return ops;
 }
@@ -80,13 +73,11 @@ const CHANGE_SIMILARITY_THRESHOLD = 0.5;
 // Fraction of shared words between two lines (whitespace-only tokens ignored),
 // via their LCS. 1 = identical word sequence, 0 = nothing in common.
 function similarity(a: string, b: string): number {
-  const wordsA = tokenize(a).filter((t) => t.trim() !== "");
-  const wordsB = tokenize(b).filter((t) => t.trim() !== "");
+  const wordsA = tokenize(a).filter(t => t.trim() !== '');
+  const wordsB = tokenize(b).filter(t => t.trim() !== '');
   const max = Math.max(wordsA.length, wordsB.length);
   if (max === 0) return 1;
-  const common = lcsDiff(wordsA, wordsB).filter(
-    (op) => op.type === "common",
-  ).length;
+  const common = lcsDiff(wordsA, wordsB).filter(op => op.type === 'common').length;
   return common / max;
 }
 
@@ -112,14 +103,14 @@ function classifyRegion(removed: string[], added: string[]): DiffRow[] {
     }
     if (bestIndex >= 0) {
       usedAdded[bestIndex] = true;
-      rows.push({ kind: "change", before, after: added[bestIndex] });
+      rows.push({ kind: 'change', before, after: added[bestIndex] });
     } else {
-      rows.push({ kind: "remove", line: before });
+      rows.push({ kind: 'remove', line: before });
     }
   }
 
   for (let j = 0; j < added.length; j++) {
-    if (!usedAdded[j]) rows.push({ kind: "add", line: added[j] });
+    if (!usedAdded[j]) rows.push({ kind: 'add', line: added[j] });
   }
 
   return rows;
@@ -130,21 +121,18 @@ function classifyRegion(removed: string[], added: string[]): DiffRow[] {
 // after it into a false mismatch, and they're omitted to keep the output
 // focused on what actually changed.
 export function diffRows(actual: string, expected: string): DiffRow[] {
-  const ops = lcsDiff(
-    normalize(actual).split("\n"),
-    normalize(expected).split("\n"),
-  );
+  const ops = lcsDiff(normalize(actual).split('\n'), normalize(expected).split('\n'));
   const rows: DiffRow[] = [];
 
   for (let k = 0; k < ops.length;) {
-    if (ops[k].type === "common") {
+    if (ops[k].type === 'common') {
       k++;
       continue;
     }
     const removed: string[] = [];
     const added: string[] = [];
-    while (k < ops.length && ops[k].type !== "common") {
-      if (ops[k].type === "removed") removed.push(ops[k].value);
+    while (k < ops.length && ops[k].type !== 'common') {
+      if (ops[k].type === 'removed') removed.push(ops[k].value);
       else added.push(ops[k].value);
       k++;
     }
@@ -181,10 +169,10 @@ export function diffWords(before: string, after: string): WordDiff {
   const added: DiffSegment[] = [];
 
   for (const op of lcsDiff(tokenize(before), tokenize(after))) {
-    if (op.type === "common") {
+    if (op.type === 'common') {
       removed.push({ text: op.value, changed: false });
       added.push({ text: op.value, changed: false });
-    } else if (op.type === "removed") {
+    } else if (op.type === 'removed') {
       removed.push({ text: op.value, changed: true });
     } else {
       added.push({ text: op.value, changed: true });
@@ -195,21 +183,18 @@ export function diffWords(before: string, after: string): WordDiff {
 }
 
 // Compare regenerated content against what's on disk. READ ONLY: never writes.
-export async function checkOutput(
-  path: string,
-  expected: string,
-): Promise<CheckResult> {
+export async function checkOutput(path: string, expected: string): Promise<CheckResult> {
   let actual: string;
   try {
-    actual = await readFile(path, "utf-8");
+    actual = await readFile(path, 'utf-8');
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
-      return { path, status: "missing" };
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+      return { path, status: 'missing' };
     }
     throw err;
   }
   if (normalize(actual) === normalize(expected)) {
-    return { path, status: "ok" };
+    return { path, status: 'ok' };
   }
-  return { path, status: "drift", rows: diffRows(actual, expected) };
+  return { path, status: 'drift', rows: diffRows(actual, expected) };
 }

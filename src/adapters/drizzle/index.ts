@@ -1,24 +1,11 @@
-import {
-  existsSync,
-  globSync,
-  readFileSync,
-  readdirSync,
-  statSync,
-} from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, extname, resolve } from "node:path";
-import type { ORMAdapter, ResolvedEntry } from "../types";
-import type {
-  CanonicalType,
-  Entity,
-  ERDModel,
-  Field,
-  Index,
-  Relation,
-  RelationAction,
-} from "../../core/model";
-import { loadDotEnvFiles } from "../../core/dotenv";
-import { importTarget } from "../../core/target-import";
+import { existsSync, globSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, extname, resolve } from 'node:path';
+
+import { loadDotEnvFiles } from '../../core/dotenv';
+import type { CanonicalType, Entity, ERDModel, Field, Index, Relation, RelationAction } from '../../core/model';
+import { importTarget } from '../../core/target-import';
+import type { ORMAdapter, ResolvedEntry } from '../types';
 import type {
   DrizzleCasingModule,
   DrizzleColumn,
@@ -28,7 +15,7 @@ import type {
   DrizzleKitConfig,
   DrizzleOrmModule,
   DrizzleTableConfig,
-} from "./types";
+} from './types';
 
 // Which `drizzle-orm` dialect-core package backs each `dialect` value in
 // drizzle.config, and the table/dialect class exported from it: verified
@@ -36,35 +23,32 @@ import type {
 // `prepareFrom*Imports`/`generate*Snapshot`). "turso" is SQLite-compatible
 // and authored with the same `sqliteTable`, so it shares sqlite-core.
 const DIALECT_MODULES: Partial<
-  Record<
-    DrizzleDialectName,
-    { specifier: string; tableExport: string; dialectExport: string }
-  >
+  Record<DrizzleDialectName, { specifier: string; tableExport: string; dialectExport: string }>
 > = {
   postgresql: {
-    specifier: "drizzle-orm/pg-core",
-    tableExport: "PgTable",
-    dialectExport: "PgDialect",
+    specifier: 'drizzle-orm/pg-core',
+    tableExport: 'PgTable',
+    dialectExport: 'PgDialect',
   },
   mysql: {
-    specifier: "drizzle-orm/mysql-core",
-    tableExport: "MySqlTable",
-    dialectExport: "MySqlDialect",
+    specifier: 'drizzle-orm/mysql-core',
+    tableExport: 'MySqlTable',
+    dialectExport: 'MySqlDialect',
   },
   sqlite: {
-    specifier: "drizzle-orm/sqlite-core",
-    tableExport: "SQLiteTable",
-    dialectExport: "SQLiteSyncDialect",
+    specifier: 'drizzle-orm/sqlite-core',
+    tableExport: 'SQLiteTable',
+    dialectExport: 'SQLiteSyncDialect',
   },
   turso: {
-    specifier: "drizzle-orm/sqlite-core",
-    tableExport: "SQLiteTable",
-    dialectExport: "SQLiteSyncDialect",
+    specifier: 'drizzle-orm/sqlite-core',
+    tableExport: 'SQLiteTable',
+    dialectExport: 'SQLiteSyncDialect',
   },
   singlestore: {
-    specifier: "drizzle-orm/singlestore-core",
-    tableExport: "SingleStoreTable",
-    dialectExport: "SingleStoreDialect",
+    specifier: 'drizzle-orm/singlestore-core',
+    tableExport: 'SingleStoreTable',
+    dialectExport: 'SingleStoreDialect',
   },
 };
 
@@ -80,25 +64,19 @@ function requireFromTarget<T>(fromPath: string, specifier: string): T {
   try {
     return targetRequire(specifier) as T;
   } catch (err) {
-    throw new Error(
-      `Could not resolve "${specifier}" from "${fromPath}". Is it installed in the target project?`,
-      { cause: err },
-    );
+    throw new Error(`Could not resolve "${specifier}" from "${fromPath}". Is it installed in the target project?`, {
+      cause: err,
+    });
   }
 }
 
 function hasDialectField(value: unknown): value is DrizzleKitConfig {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as Partial<DrizzleKitConfig>).dialect === "string"
+    typeof value === 'object' && value !== null && typeof (value as Partial<DrizzleKitConfig>).dialect === 'string'
   );
 }
 
-function validateDrizzleKitConfig(
-  content: unknown,
-  configPath: string,
-): DrizzleKitConfig {
+function validateDrizzleKitConfig(content: unknown, configPath: string): DrizzleKitConfig {
   if (!hasDialectField(content)) {
     throw new Error(
       `"${configPath}" doesn't export a valid drizzle-kit config. Expected a "dialect" field (e.g. export default defineConfig({ dialect: "postgresql", schema: "./schema.ts" })). See https://orm.drizzle.team/kit-docs/config-reference.`,
@@ -107,11 +85,9 @@ function validateDrizzleKitConfig(
   return content;
 }
 
-async function loadDrizzleKitConfig(
-  configPath: string,
-): Promise<DrizzleKitConfig> {
-  if (extname(configPath) === ".json") {
-    const parsed: unknown = JSON.parse(readFileSync(configPath, "utf-8"));
+async function loadDrizzleKitConfig(configPath: string): Promise<DrizzleKitConfig> {
+  if (extname(configPath) === '.json') {
+    const parsed: unknown = JSON.parse(readFileSync(configPath, 'utf-8'));
     return validateDrizzleKitConfig(parsed, configPath);
   }
 
@@ -123,9 +99,7 @@ async function loadDrizzleKitConfig(
   // instead of `<config>`. Same "double-wrapped default" shape the
   // Sequelize adapter's own loader has to tolerate. Only one extra level is
   // realistically possible here, so a single conditional unwrap covers it.
-  const content = hasDialectField(outer)
-    ? outer
-    : ((outer as { default?: unknown })?.default ?? outer);
+  const content = hasDialectField(outer) ? outer : ((outer as { default?: unknown })?.default ?? outer);
   return validateDrizzleKitConfig(content, configPath);
 }
 
@@ -135,11 +109,7 @@ async function loadDrizzleKitConfig(
 // file also lives in (drizzle-kit is virtually always invoked from there).
 // A matched directory expands to its immediate importable files (not
 // recursive), mirroring drizzle-kit's own `prepareFilenames`.
-function resolveSchemaFiles(
-  schema: string | string[] | undefined,
-  baseDir: string,
-  configPath: string,
-): string[] {
+function resolveSchemaFiles(schema: string | string[] | undefined, baseDir: string, configPath: string): string[] {
   if (!schema) {
     throw new Error(
       `"${configPath}" has no "schema" field. Point it at your schema file(s)/glob(s) (see https://orm.drizzle.team/kit-docs/config-reference#schema).`,
@@ -170,16 +140,14 @@ function resolveSchemaFiles(
 
   if (files.size === 0) {
     throw new Error(
-      `No schema files found for [${patterns.map((p) => `"${p}"`).join(", ")}] (resolved against "${baseDir}").`,
+      `No schema files found for [${patterns.map(p => `"${p}"`).join(', ')}] (resolved against "${baseDir}").`,
     );
   }
 
   return Array.from(files);
 }
 
-async function loadSchemaExports(
-  files: string[],
-): Promise<Record<string, unknown>> {
+async function loadSchemaExports(files: string[]): Promise<Record<string, unknown>> {
   const merged: Record<string, unknown> = {};
   for (const file of files) {
     Object.assign(merged, await importTarget(file));
@@ -194,14 +162,12 @@ async function loadSchemaExports(
 // what the ORM actually sends to the database.
 function resolveColumnName(
   column: DrizzleColumn,
-  casing: DrizzleKitConfig["casing"],
+  casing: DrizzleKitConfig['casing'],
   casingModule: DrizzleCasingModule,
 ): string {
-  if (!column.name) return "";
+  if (!column.name) return '';
   if (!column.keyAsName || casing === undefined) return column.name;
-  return casing === "camelCase"
-    ? casingModule.toCamelCase(column.name)
-    : casingModule.toSnakeCase(column.name);
+  return casing === 'camelCase' ? casingModule.toCamelCase(column.name) : casingModule.toSnakeCase(column.name);
 }
 
 // A `.array()` column (`dataType === "array"`) wraps its element column on
@@ -210,56 +176,47 @@ function resolveColumnName(
 // array wrapper itself, mirroring the Sequelize/Mongoose adapters' own
 // ARRAY-of/Array-of unwrap.
 function elementColumn(column: DrizzleColumn): DrizzleColumn {
-  return column.dataType === "array" && column.baseColumn
-    ? column.baseColumn
-    : column;
+  return column.dataType === 'array' && column.baseColumn ? column.baseColumn : column;
 }
 
 function toCanonicalType(rawColumn: DrizzleColumn): CanonicalType {
   const column = elementColumn(rawColumn);
-  if (column.enumValues && column.enumValues.length > 0) return "enum";
+  if (column.enumValues && column.enumValues.length > 0) return 'enum';
 
   switch (column.dataType) {
-    case "boolean":
-      return "boolean";
-    case "date":
-      return "datetime";
-    case "json":
-      return "json";
-    case "bigint":
-      return "bigint";
-    case "buffer":
-      return "bytes";
-    case "string":
-      return "string";
-    case "number": {
+    case 'boolean':
+      return 'boolean';
+    case 'date':
+      return 'datetime';
+    case 'json':
+      return 'json';
+    case 'bigint':
+      return 'bigint';
+    case 'buffer':
+      return 'bytes';
+    case 'string':
+      return 'string';
+    case 'number': {
       // The generic "number" bucket covers int/float/decimal alike:
       // `columnType` (e.g. "PgNumeric", "MySqlFloat") is the only signal
       // that tells them apart, since `getSQLType()` strings vary too much
       // per dialect to enumerate reliably.
       const t = column.columnType.toLowerCase();
-      if (t.includes("decimal") || t.includes("numeric")) return "decimal";
-      if (t.includes("real") || t.includes("double") || t.includes("float"))
-        return "float";
-      return "int";
+      if (t.includes('decimal') || t.includes('numeric')) return 'decimal';
+      if (t.includes('real') || t.includes('double') || t.includes('float')) return 'float';
+      return 'int';
     }
     default:
-      return "unknown";
+      return 'unknown';
   }
 }
 
 // Only Postgres `pgEnum()` gives a named enum type (getSQLType() returns "role").
 // MySQL/SQLite return the inline definition, which would collide as a DBML
 // Enum name, so those get a synthesized name (same as the Sequelize adapter).
-function resolveNativeType(
-  rawColumn: DrizzleColumn,
-  tableName: string,
-  columnName: string,
-): string {
+function resolveNativeType(rawColumn: DrizzleColumn, tableName: string, columnName: string): string {
   const column = elementColumn(rawColumn);
-  const isNamedPgEnum =
-    column.columnType === "PgEnumColumn" ||
-    column.columnType === "PgEnumObjectColumn";
+  const isNamedPgEnum = column.columnType === 'PgEnumColumn' || column.columnType === 'PgEnumObjectColumn';
   if (column.enumValues && column.enumValues.length > 0 && !isNamedPgEnum) {
     return `enum_${tableName}_${columnName}`;
   }
@@ -280,13 +237,13 @@ function resolveDefaultValue(
     // anything that doesn't stringify cleanly rather than surfacing a
     // confusing internal error for a display-only default value.
     try {
-      return dialect.sqlToQuery(column.default, "indexes").sql;
+      return dialect.sqlToQuery(column.default, 'indexes').sql;
     } catch {
       return undefined;
     }
   }
   if (column.default instanceof Date) return column.default.toISOString();
-  if (typeof column.default === "object") return JSON.stringify(column.default);
+  if (typeof column.default === 'object') return JSON.stringify(column.default);
   return String(column.default);
 }
 
@@ -328,8 +285,8 @@ function extractCompositeKeys(
 ): { primaryKey?: string[]; uniques?: string[][] } {
   const pkNames = collectPrimaryKeyColumnNames(tableConfig, getColumnName);
   const uniques = tableConfig.uniqueConstraints
-    .filter((u) => u.columns.length > 1)
-    .map((u) => u.columns.map(getColumnName));
+    .filter(u => u.columns.length > 1)
+    .map(u => u.columns.map(getColumnName));
 
   return {
     primaryKey: pkNames.size > 1 ? Array.from(pkNames) : undefined,
@@ -347,12 +304,10 @@ function extractIndexes(
   dialect: DrizzleDialectInstance,
 ): Index[] | undefined {
   const indexes = tableConfig.indexes
-    .filter((idx) => !idx.config.unique)
-    .map((idx) => ({
-      fields: idx.config.columns.map((col) =>
-        isSQL(col)
-          ? dialect.sqlToQuery(col, "indexes").sql
-          : getColumnName(col as DrizzleColumn),
+    .filter(idx => !idx.config.unique)
+    .map(idx => ({
+      fields: idx.config.columns.map(col =>
+        isSQL(col) ? dialect.sqlToQuery(col, 'indexes').sql : getColumnName(col as DrizzleColumn),
       ),
       name: idx.config.name,
     }));
@@ -377,23 +332,17 @@ function buildEntity(
       fkColumnNames.add(getColumnName(column));
     }
   }
-  const uniqueColumnNames = collectSingleColumnUniqueNames(
-    tableConfig,
-    getColumnName,
-  );
-  const pkColumnNames = collectPrimaryKeyColumnNames(
-    tableConfig,
-    getColumnName,
-  );
+  const uniqueColumnNames = collectSingleColumnUniqueNames(tableConfig, getColumnName);
+  const pkColumnNames = collectPrimaryKeyColumnNames(tableConfig, getColumnName);
 
-  const fields: Field[] = tableConfig.columns.map((column) => {
+  const fields: Field[] = tableConfig.columns.map(column => {
     const columnName = getColumnName(column);
     const isPrimaryKey = pkColumnNames.has(columnName);
     return {
       name: columnName,
       type: toCanonicalType(column),
       nativeType: resolveNativeType(column, name, columnName),
-      isList: column.dataType === "array",
+      isList: column.dataType === 'array',
       isPrimaryKey,
       isForeignKey: fkColumnNames.has(columnName),
       // Drizzle doesn't set notNull on primary keys, even though they're
@@ -424,19 +373,15 @@ function isColumnSetUnique(
   columnNames: string[],
 ): boolean {
   if (columnNames.length === 1) {
-    const column = tableConfig.columns.find(
-      (c) => getColumnName(c) === columnNames[0],
-    );
+    const column = tableConfig.columns.find(c => getColumnName(c) === columnNames[0]);
     if (column?.isUnique || column?.primary) return true;
   }
-  const target = columnNames.toSorted().join(",");
-  return tableConfig.uniqueConstraints.some(
-    (u) => u.columns.map(getColumnName).toSorted().join(",") === target,
-  );
+  const target = columnNames.toSorted().join(',');
+  return tableConfig.uniqueConstraints.some(u => u.columns.map(getColumnName).toSorted().join(',') === target);
 }
 
 export const drizzleAdapter: ORMAdapter = {
-  name: "drizzle",
+  name: 'drizzle',
 
   async resolveEntry(input, cwd) {
     const absoluteInput = resolve(cwd, input);
@@ -460,63 +405,37 @@ export const drizzleAdapter: ORMAdapter = {
     const config = await loadDrizzleKitConfig(entry.path);
     const dialectInfo = DIALECT_MODULES[config.dialect];
     if (!dialectInfo) {
-      throw new Error(
-        `Drizzle dialect "${config.dialect}" isn't supported yet.`,
-      );
+      throw new Error(`Drizzle dialect "${config.dialect}" isn't supported yet.`);
     }
 
-    const schemaFiles = resolveSchemaFiles(
-      config.schema,
-      dirname(entry.path),
-      entry.path,
-    );
+    const schemaFiles = resolveSchemaFiles(config.schema, dirname(entry.path), entry.path);
     const schemaExports = await loadSchemaExports(schemaFiles);
 
-    const drizzleOrm = requireFromTarget<DrizzleOrmModule>(
-      entry.path,
-      "drizzle-orm",
-    );
-    const casingModule = requireFromTarget<DrizzleCasingModule>(
-      entry.path,
-      "drizzle-orm/casing",
-    );
-    const dialectModule = requireFromTarget<DrizzleDialectModule>(
-      entry.path,
-      dialectInfo.specifier,
-    );
+    const drizzleOrm = requireFromTarget<DrizzleOrmModule>(entry.path, 'drizzle-orm');
+    const casingModule = requireFromTarget<DrizzleCasingModule>(entry.path, 'drizzle-orm/casing');
+    const dialectModule = requireFromTarget<DrizzleDialectModule>(entry.path, dialectInfo.specifier);
 
     const TableClass = dialectModule[dialectInfo.tableExport];
-    const DialectClass = dialectModule[
-      dialectInfo.dialectExport
-    ] as new (config?: { casing?: string }) => DrizzleDialectInstance;
+    const DialectClass = dialectModule[dialectInfo.dialectExport] as new (config?: {
+      casing?: string;
+    }) => DrizzleDialectInstance;
     if (!TableClass || !DialectClass) {
       throw new Error(
         `Could not find "${dialectInfo.tableExport}"/"${dialectInfo.dialectExport}" exported from "${dialectInfo.specifier}". This may be an unsupported drizzle-orm version.`,
       );
     }
 
-    const dialectInstance = new DialectClass(
-      config.casing ? { casing: config.casing } : undefined,
-    );
+    const dialectInstance = new DialectClass(config.casing ? { casing: config.casing } : undefined);
     const isSQL = (value: unknown) => drizzleOrm.is(value, drizzleOrm.SQL);
-    const getColumnName = (column: DrizzleColumn) =>
-      resolveColumnName(column, config.casing, casingModule);
+    const getColumnName = (column: DrizzleColumn) => resolveColumnName(column, config.casing, casingModule);
 
-    const tables = Array.from(
-      new Set(
-        Object.values(schemaExports).filter((value) =>
-          drizzleOrm.is(value, TableClass),
-        ),
-      ),
-    );
+    const tables = Array.from(new Set(Object.values(schemaExports).filter(value => drizzleOrm.is(value, TableClass))));
 
     if (tables.length === 0) {
-      throw new Error(
-        `No ${config.dialect} tables were exported from [${schemaFiles.join(", ")}].`,
-      );
+      throw new Error(`No ${config.dialect} tables were exported from [${schemaFiles.join(', ')}].`);
     }
 
-    const tableConfigs = tables.map((table) => ({
+    const tableConfigs = tables.map(table => ({
       name: drizzleOrm.getTableName(table),
       table,
       config: dialectModule.getTableConfig(table),
@@ -526,39 +445,30 @@ export const drizzleAdapter: ORMAdapter = {
       buildEntity(name, tableConfig, getColumnName, isSQL, dialectInstance),
     );
 
-    const tableConfigByInstance = new Map(
-      tableConfigs.map((t) => [t.table, t]),
-    );
+    const tableConfigByInstance = new Map(tableConfigs.map(t => [t.table, t]));
 
-    const relations: Relation[] = tableConfigs.flatMap(
-      ({ name: childName, config: childConfig }) =>
-        (childConfig.foreignKeys ?? []).map((fk): Relation => {
-          const reference = fk.reference();
-          const parentEntry = tableConfigByInstance.get(reference.foreignTable);
-          const parentName =
-            parentEntry?.name ??
-            drizzleOrm.getTableName(reference.foreignTable);
-          const toColumns = reference.columns.map(getColumnName);
-          const fromColumns = reference.foreignColumns.map(getColumnName);
-          // Drizzle doesn't set notNull on primary keys, even though
-          // they're implicitly NOT NULL (same quirk as isNullable above).
-          const fkColumn = reference.columns[0];
+    const relations: Relation[] = tableConfigs.flatMap(({ name: childName, config: childConfig }) =>
+      (childConfig.foreignKeys ?? []).map((fk): Relation => {
+        const reference = fk.reference();
+        const parentEntry = tableConfigByInstance.get(reference.foreignTable);
+        const parentName = parentEntry?.name ?? drizzleOrm.getTableName(reference.foreignTable);
+        const toColumns = reference.columns.map(getColumnName);
+        const fromColumns = reference.foreignColumns.map(getColumnName);
+        // Drizzle doesn't set notNull on primary keys, even though
+        // they're implicitly NOT NULL (same quirk as isNullable above).
+        const fkColumn = reference.columns[0];
 
-          return {
-            from: parentName,
-            to: childName,
-            type: isColumnSetUnique(childConfig, getColumnName, toColumns)
-              ? "1-1"
-              : "1-n",
-            fromColumn: fromColumns[0],
-            toColumn: toColumns[0],
-            isFromOptional: fkColumn
-              ? !fkColumn.primary && !fkColumn.notNull
-              : undefined,
-            onDelete: fk.onDelete as RelationAction | undefined,
-            onUpdate: fk.onUpdate as RelationAction | undefined,
-          };
-        }),
+        return {
+          from: parentName,
+          to: childName,
+          type: isColumnSetUnique(childConfig, getColumnName, toColumns) ? '1-1' : '1-n',
+          fromColumn: fromColumns[0],
+          toColumn: toColumns[0],
+          isFromOptional: fkColumn ? !fkColumn.primary && !fkColumn.notNull : undefined,
+          onDelete: fk.onDelete as RelationAction | undefined,
+          onUpdate: fk.onUpdate as RelationAction | undefined,
+        };
+      }),
     );
 
     return { entities, relations };

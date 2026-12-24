@@ -1,67 +1,56 @@
-import { existsSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
-import type { ORMAdapter, ResolvedEntry } from "../types";
-import type {
-  CanonicalType,
-  ERDModel,
-  Index,
-  Relation,
-  RelationAction,
-} from "../../core/model";
-import { loadDotEnvFiles } from "../../core/dotenv";
-import { findExport, importTarget } from "../../core/target-import";
-import type {
-  RelationSide,
-  SequelizeAttribute,
-  SequelizeDataType,
-  SequelizeInstance,
-  SequelizeModel,
-} from "./types";
+import { existsSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+import { loadDotEnvFiles } from '../../core/dotenv';
+import type { CanonicalType, ERDModel, Index, Relation, RelationAction } from '../../core/model';
+import { findExport, importTarget } from '../../core/target-import';
+import type { ORMAdapter, ResolvedEntry } from '../types';
+import type { RelationSide, SequelizeAttribute, SequelizeDataType, SequelizeInstance, SequelizeModel } from './types';
 
 const SEQUELIZE_TYPE_TO_CANONICAL: Record<string, CanonicalType> = {
-  STRING: "string",
-  TEXT: "string",
-  CHAR: "string",
-  CITEXT: "string",
-  UUID: "string",
-  UUIDV1: "string",
-  UUIDV4: "string",
-  INTEGER: "int",
-  SMALLINT: "int",
-  TINYINT: "int",
-  MEDIUMINT: "int",
-  BIGINT: "bigint",
-  FLOAT: "float",
-  REAL: "float",
-  DOUBLE: "float",
-  "DOUBLE PRECISION": "float",
-  DECIMAL: "decimal",
-  NUMBER: "decimal",
-  BOOLEAN: "boolean",
-  DATE: "datetime",
-  DATEONLY: "datetime",
-  TIME: "datetime",
-  JSON: "json",
-  JSONB: "json",
-  BLOB: "bytes",
-  ENUM: "enum",
+  STRING: 'string',
+  TEXT: 'string',
+  CHAR: 'string',
+  CITEXT: 'string',
+  UUID: 'string',
+  UUIDV1: 'string',
+  UUIDV4: 'string',
+  INTEGER: 'int',
+  SMALLINT: 'int',
+  TINYINT: 'int',
+  MEDIUMINT: 'int',
+  BIGINT: 'bigint',
+  FLOAT: 'float',
+  REAL: 'float',
+  DOUBLE: 'float',
+  'DOUBLE PRECISION': 'float',
+  DECIMAL: 'decimal',
+  NUMBER: 'decimal',
+  BOOLEAN: 'boolean',
+  DATE: 'datetime',
+  DATEONLY: 'datetime',
+  TIME: 'datetime',
+  JSON: 'json',
+  JSONB: 'json',
+  BLOB: 'bytes',
+  ENUM: 'enum',
   // No column-level type at all: a VIRTUAL attribute is computed in JS and
   // never reaches the database, so there's nothing to map it to.
-  VIRTUAL: "unknown",
+  VIRTUAL: 'unknown',
   // Postgres-specific structured types with no equivalent CanonicalType:
   // treating them as "string" would misrepresent their actual shape.
-  RANGE: "unknown",
-  GEOMETRY: "unknown",
-  GEOGRAPHY: "unknown",
-  HSTORE: "unknown",
+  RANGE: 'unknown',
+  GEOMETRY: 'unknown',
+  GEOGRAPHY: 'unknown',
+  HSTORE: 'unknown',
   // Network address types round-trip as plain text in every practical sense.
-  INET: "string",
-  CIDR: "string",
-  MACADDR: "string",
+  INET: 'string',
+  CIDR: 'string',
+  MACADDR: 'string',
 };
 
 function toCanonicalType(nativeType: string): CanonicalType {
-  return SEQUELIZE_TYPE_TO_CANONICAL[nativeType] ?? "unknown";
+  return SEQUELIZE_TYPE_TO_CANONICAL[nativeType] ?? 'unknown';
 }
 
 function typeKey(type: SequelizeDataType): string {
@@ -78,49 +67,43 @@ function resolveAttributeType(attr: SequelizeAttribute): {
   values?: string[];
 } {
   const outerKey = typeKey(attr.type);
-  const effective =
-    outerKey === "ARRAY" && attr.type.type ? attr.type.type : attr.type;
+  const effective = outerKey === 'ARRAY' && attr.type.type ? attr.type.type : attr.type;
   const key = typeKey(effective);
-  return { key, isList: outerKey === "ARRAY", values: effective.values };
+  return { key, isList: outerKey === 'ARRAY', values: effective.values };
 }
 
 function resolveDefaultValue(value: unknown): string | undefined {
   if (value === undefined) return undefined;
-  if (typeof value === "function") return value.name || "(function)";
-  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+  if (typeof value === 'function') return value.name || '(function)';
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
     const ctorName = value.constructor?.name;
     // Sequelize.literal("nextval('...')") wraps the raw SQL in a `.val` prop.
-    if (ctorName === "Literal" && "val" in value) {
+    if (ctorName === 'Literal' && 'val' in value) {
       return String((value as { val: unknown }).val);
     }
     // Sentinel DataTypes like DataTypes.UUIDV4/DataTypes.NOW are class
     // instances with no own properties: JSON.stringify would just give
     // "{}". Use the constructor name instead, same as column types, with
     // "()" to signal it's generated rather than a literal value.
-    if (ctorName && ctorName !== "Object" && Object.keys(value).length === 0) {
+    if (ctorName && ctorName !== 'Object' && Object.keys(value).length === 0) {
       return `${ctorName}()`;
     }
   }
-  if (typeof value === "object") return JSON.stringify(value);
+  if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
 }
 
-function looksLikeSequelizeInstance(
-  value: unknown,
-): value is SequelizeInstance {
+function looksLikeSequelizeInstance(value: unknown): value is SequelizeInstance {
   return (
-    typeof value === "object" &&
+    typeof value === 'object' &&
     value !== null &&
-    typeof (value as SequelizeInstance).models === "object" &&
-    typeof (value as SequelizeInstance).define === "function"
+    typeof (value as SequelizeInstance).models === 'object' &&
+    typeof (value as SequelizeInstance).define === 'function'
   );
 }
 
 async function loadSequelizeInstance(path: string): Promise<SequelizeInstance> {
-  const candidate = findExport(
-    await importTarget(path),
-    looksLikeSequelizeInstance,
-  );
+  const candidate = findExport(await importTarget(path), looksLikeSequelizeInstance);
   if (!candidate) {
     throw new Error(
       `Could not find a Sequelize instance exported from "${path}". Export it (e.g. "export const sequelize = new Sequelize(...)").`,
@@ -130,9 +113,7 @@ async function loadSequelizeInstance(path: string): Promise<SequelizeInstance> {
 }
 
 function findPrimaryKeyField(model: SequelizeModel): string | undefined {
-  return Object.entries(model.rawAttributes).find(
-    ([, attr]) => attr.primaryKey,
-  )?.[0];
+  return Object.entries(model.rawAttributes).find(([, attr]) => attr.primaryKey)?.[0];
 }
 
 // rawAttributes doesn't set allowNull on primary keys, even though they're
@@ -142,17 +123,15 @@ function isFkAttrNullable(attr: SequelizeAttribute | undefined): boolean {
 }
 
 const SEQUELIZE_ACTION_TO_CANONICAL: Record<string, RelationAction> = {
-  CASCADE: "cascade",
-  RESTRICT: "restrict",
-  "SET NULL": "set null",
-  "NO ACTION": "no action",
-  "SET DEFAULT": "set default",
+  CASCADE: 'cascade',
+  RESTRICT: 'restrict',
+  'SET NULL': 'set null',
+  'NO ACTION': 'no action',
+  'SET DEFAULT': 'set default',
 };
 
 function toRelationAction(action?: string): RelationAction | undefined {
-  return action
-    ? SEQUELIZE_ACTION_TO_CANONICAL[action.toUpperCase()]
-    : undefined;
+  return action ? SEQUELIZE_ACTION_TO_CANONICAL[action.toUpperCase()] : undefined;
 }
 
 // The FK attribute's own `.onDelete`/`.onUpdate` (see the SequelizeAttribute
@@ -174,12 +153,7 @@ function findForeignKeyActions(
 // `options.indexes` uniques only show up there, so merge both (deduped).
 // uniqueKeys lists physical column names, so map them back to attribute names.
 function columnToAttrNameMap(model: SequelizeModel): Map<string, string> {
-  return new Map(
-    Object.entries(model.rawAttributes).map(([attrName, attr]) => [
-      attr.field ?? attrName,
-      attrName,
-    ]),
-  );
+  return new Map(Object.entries(model.rawAttributes).map(([attrName, attr]) => [attr.field ?? attrName, attrName]));
 }
 
 // Two BelongsToMany through the same junction overwrite each other's
@@ -194,8 +168,8 @@ function strandedUniqueAttributes(model: SequelizeModel): Set<string> {
   for (const [groupKey, uk] of Object.entries(model.uniqueKeys ?? {})) {
     if (uk.fields.length !== 1) continue;
     const groupName = uk.name ?? groupKey;
-    const namesTwoAttributes = attrNames.some((a) =>
-      attrNames.some((b) => a !== b && groupName.endsWith(`_${a}_${b}_unique`)),
+    const namesTwoAttributes = attrNames.some(a =>
+      attrNames.some(b => a !== b && groupName.endsWith(`_${a}_${b}_unique`)),
     );
     if (namesTwoAttributes) {
       const [column] = uk.fields;
@@ -213,20 +187,18 @@ function extractCompositeKeys(model: SequelizeModel): {
   const pkAttrs = model.primaryKeyAttributes ?? [];
   const columnToAttrName = columnToAttrNameMap(model);
 
-  const fromUniqueKeys = Object.values(model.uniqueKeys ?? {}).map((uk) =>
-    uk.fields.map((f) => columnToAttrName.get(f) ?? f),
+  const fromUniqueKeys = Object.values(model.uniqueKeys ?? {}).map(uk =>
+    uk.fields.map(f => columnToAttrName.get(f) ?? f),
   );
   const fromIndexes = (model.options?.indexes ?? [])
-    .filter((idx) => idx.unique)
-    .map((idx) =>
-      (idx.fields ?? []).map((f) => (typeof f === "string" ? f : f.name)),
-    );
+    .filter(idx => idx.unique)
+    .map(idx => (idx.fields ?? []).map(f => (typeof f === 'string' ? f : f.name)));
 
   const seen = new Set<string>();
   const uniques: string[][] = [];
   for (const fields of [...fromUniqueKeys, ...fromIndexes]) {
     if (fields.length <= 1) continue;
-    const dedupeKey = fields.toSorted().join(",");
+    const dedupeKey = fields.toSorted().join(',');
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
     uniques.push(fields);
@@ -242,11 +214,9 @@ function extractCompositeKeys(model: SequelizeModel): {
 // already carried via extractCompositeKeys/the per-field isUnique flag.
 function extractIndexes(model: SequelizeModel): Index[] | undefined {
   const indexes = (model.options?.indexes ?? [])
-    .filter((idx) => !idx.unique)
-    .map((idx) => ({
-      fields: (idx.fields ?? []).map((f) =>
-        typeof f === "string" ? f : f.name,
-      ),
+    .filter(idx => !idx.unique)
+    .map(idx => ({
+      fields: (idx.fields ?? []).map(f => (typeof f === 'string' ? f : f.name)),
       name: idx.name,
     }));
 
@@ -254,7 +224,7 @@ function extractIndexes(model: SequelizeModel): Index[] | undefined {
 }
 
 export const sequelizeAdapter: ORMAdapter = {
-  name: "sequelize",
+  name: 'sequelize',
 
   async resolveEntry(input, cwd) {
     const absoluteInput = resolve(cwd, input);
@@ -266,13 +236,9 @@ export const sequelizeAdapter: ORMAdapter = {
       }
 
       if (stat.isDirectory()) {
-        const jsPath = join(absoluteInput, "index.js");
-        const tsPath = join(absoluteInput, "index.ts");
-        const indexPath = existsSync(tsPath)
-          ? tsPath
-          : existsSync(jsPath)
-            ? jsPath
-            : undefined;
+        const jsPath = join(absoluteInput, 'index.js');
+        const tsPath = join(absoluteInput, 'index.ts');
+        const indexPath = existsSync(tsPath) ? tsPath : existsSync(jsPath) ? jsPath : undefined;
 
         if (indexPath) {
           return { path: indexPath };
@@ -304,9 +270,7 @@ export const sequelizeAdapter: ORMAdapter = {
     // object, silently yielding zero entities via Object.entries() below.
     // Fail loudly instead: only v6.x's plain-object shape is supported.
     if (
-      typeof (
-        sequelize.models as unknown as Record<typeof Symbol.iterator, unknown>
-      )[Symbol.iterator] === "function"
+      typeof (sequelize.models as unknown as Record<typeof Symbol.iterator, unknown>)[Symbol.iterator] === 'function'
     ) {
       throw new Error(
         'Unsupported Sequelize version: ".models" is not a plain object (looks like Sequelize v7+). Only Sequelize v6.x is currently supported.',
@@ -317,10 +281,7 @@ export const sequelizeAdapter: ORMAdapter = {
       const stranded = strandedUniqueAttributes(model);
       return {
         name,
-        tableName:
-          model.tableName && model.tableName !== name
-            ? model.tableName
-            : undefined,
+        tableName: model.tableName && model.tableName !== name ? model.tableName : undefined,
         ...extractCompositeKeys(model),
         indexes: extractIndexes(model),
         description: model.options?.comment,
@@ -328,11 +289,9 @@ export const sequelizeAdapter: ORMAdapter = {
           const { key: typeName, isList, values } = resolveAttributeType(attr);
           return {
             name: fieldName,
-            columnName:
-              attr.field && attr.field !== fieldName ? attr.field : undefined,
+            columnName: attr.field && attr.field !== fieldName ? attr.field : undefined,
             type: toCanonicalType(typeName),
-            nativeType:
-              typeName === "ENUM" ? `enum_${name}_${fieldName}` : typeName,
+            nativeType: typeName === 'ENUM' ? `enum_${name}_${fieldName}` : typeName,
             isList,
             isPrimaryKey: !!attr.primaryKey,
             // Reading the attribute's own resolved `references` (rather than
@@ -345,7 +304,7 @@ export const sequelizeAdapter: ORMAdapter = {
             isNullable: attr.primaryKey ? false : attr.allowNull !== false,
             isUnique: !!attr.unique && !stranded.has(fieldName),
             defaultValue: resolveDefaultValue(attr.defaultValue),
-            enumValues: typeName === "ENUM" ? values : undefined,
+            enumValues: typeName === 'ENUM' ? values : undefined,
             description: attr.comment,
           };
         }),
@@ -359,10 +318,10 @@ export const sequelizeAdapter: ORMAdapter = {
         // sides, so sort them into one consistent key. Other types already
         // share the same foreignKey on both sides.
         const fkKey =
-          assoc.associationType === "BelongsToMany" && assoc.otherKey
-            ? [assoc.foreignKey, assoc.otherKey].toSorted().join(",")
+          assoc.associationType === 'BelongsToMany' && assoc.otherKey
+            ? [assoc.foreignKey, assoc.otherKey].toSorted().join(',')
             : assoc.foreignKey;
-        const key = `${[model.name, assoc.target.name].toSorted().join("::")}::${fkKey}`;
+        const key = `${[model.name, assoc.target.name].toSorted().join('::')}::${fkKey}`;
         const sides = sidesByKey.get(key) ?? [];
         sides.push({
           modelName: model.name,
@@ -378,99 +337,79 @@ export const sequelizeAdapter: ORMAdapter = {
 
     // Names of the models we emit as entities: used to detect a
     // BelongsToMany whose junction is itself an emitted table.
-    const entityNames = new Set(entities.map((e) => e.name));
+    const entityNames = new Set(entities.map(e => e.name));
 
-    const relations: Relation[] = Array.from(sidesByKey.values()).flatMap(
-      (sides): Relation[] => {
-        const belongsToMany = sides.find(
-          (s) => s.associationType === "BelongsToMany",
-        );
-        if (belongsToMany) {
-          // When the `through` junction is a rendered entity, its two 1-n edges already
-          // show this m-n, so skip the derived n-n edge (keep it for an implicit
-          // string-named join table, which isn't rendered). The BelongsToMany `as`
-          // aliases are ORM accessors with no column pair, so they're dropped too;
-          // don't move them into an entity `description`.
-          if (
-            belongsToMany.throughModel &&
-            entityNames.has(belongsToMany.throughModel)
-          ) {
-            return [];
-          }
-          // Implicit join table: Sequelize doesn't model its two FK
-          // columns as attributes on either side, so nothing to attach.
-          return [
-            {
-              from: belongsToMany.modelName,
-              to: belongsToMany.relatedModel,
-              type: "n-n",
-              fieldName: belongsToMany.fieldName,
-            },
-          ];
+    const relations: Relation[] = Array.from(sidesByKey.values()).flatMap((sides): Relation[] => {
+      const belongsToMany = sides.find(s => s.associationType === 'BelongsToMany');
+      if (belongsToMany) {
+        // When the `through` junction is a rendered entity, its two 1-n edges already
+        // show this m-n, so skip the derived n-n edge (keep it for an implicit
+        // string-named join table, which isn't rendered). The BelongsToMany `as`
+        // aliases are ORM accessors with no column pair, so they're dropped too;
+        // don't move them into an entity `description`.
+        if (belongsToMany.throughModel && entityNames.has(belongsToMany.throughModel)) {
+          return [];
         }
-
-        const hasMany = sides.find((s) => s.associationType === "HasMany");
-        if (hasMany) {
-          // HasMany's foreignKey column lives on the target (`to`), not the
-          // declaring (`from`) model: it references `from`'s primary key.
-          const hasManyFkAttr =
-            sequelize.models[hasMany.relatedModel]?.rawAttributes[
-              hasMany.foreignKey
-            ];
-          return [
-            {
-              from: hasMany.modelName,
-              to: hasMany.relatedModel,
-              type: "1-n",
-              fieldName: hasMany.fieldName,
-              fromColumn: findPrimaryKeyField(
-                sequelize.models[hasMany.modelName],
-              ),
-              toColumn: hasMany.foreignKey,
-              isFromOptional: isFkAttrNullable(hasManyFkAttr),
-              ...findForeignKeyActions(
-                sequelize.models,
-                hasMany.relatedModel,
-                hasMany.foreignKey,
-              ),
-            },
-          ];
-        }
-
-        // Parent on the left, as with HasMany. The FK lives with the BelongsTo
-        // declarer, or on the target for a lone HasOne. `hasOne ?? belongsTo` is
-        // deliberate: `fieldName` names the alias on `from`, and BelongsTo's alias is
-        // used only when it's the sole alias in the schema (odd label beats none).
-        const hasOne = sides.find((s) => s.associationType === "HasOne");
-        const belongsTo = sides.find((s) => s.associationType === "BelongsTo");
-        const fkOwner = belongsTo ?? hasOne ?? sides[0];
-        const parentModel = belongsTo
-          ? belongsTo.relatedModel
-          : fkOwner.modelName;
-        const childModel = belongsTo
-          ? belongsTo.modelName
-          : fkOwner.relatedModel;
-        const foreignKey = fkOwner.foreignKey;
-        // An explicit HasOne pairing declares 1-1 intent even if the column
-        // itself isn't marked unique. A lone BelongsTo with no reciprocal
-        // could just as well be the "many" side of an undeclared HasMany, so
-        // trust the FK column's actual uniqueness instead of assuming 1-1.
-        const fkAttr = sequelize.models[childModel]?.rawAttributes[foreignKey];
-        const type = hasOne || fkAttr?.unique ? "1-1" : "1-n";
+        // Implicit join table: Sequelize doesn't model its two FK
+        // columns as attributes on either side, so nothing to attach.
         return [
           {
-            from: parentModel,
-            to: childModel,
-            type,
-            fieldName: (hasOne ?? belongsTo ?? sides[0]).fieldName,
-            fromColumn: findPrimaryKeyField(sequelize.models[parentModel]),
-            toColumn: foreignKey,
-            isFromOptional: isFkAttrNullable(fkAttr),
-            ...findForeignKeyActions(sequelize.models, childModel, foreignKey),
+            from: belongsToMany.modelName,
+            to: belongsToMany.relatedModel,
+            type: 'n-n',
+            fieldName: belongsToMany.fieldName,
           },
         ];
-      },
-    );
+      }
+
+      const hasMany = sides.find(s => s.associationType === 'HasMany');
+      if (hasMany) {
+        // HasMany's foreignKey column lives on the target (`to`), not the
+        // declaring (`from`) model: it references `from`'s primary key.
+        const hasManyFkAttr = sequelize.models[hasMany.relatedModel]?.rawAttributes[hasMany.foreignKey];
+        return [
+          {
+            from: hasMany.modelName,
+            to: hasMany.relatedModel,
+            type: '1-n',
+            fieldName: hasMany.fieldName,
+            fromColumn: findPrimaryKeyField(sequelize.models[hasMany.modelName]),
+            toColumn: hasMany.foreignKey,
+            isFromOptional: isFkAttrNullable(hasManyFkAttr),
+            ...findForeignKeyActions(sequelize.models, hasMany.relatedModel, hasMany.foreignKey),
+          },
+        ];
+      }
+
+      // Parent on the left, as with HasMany. The FK lives with the BelongsTo
+      // declarer, or on the target for a lone HasOne. `hasOne ?? belongsTo` is
+      // deliberate: `fieldName` names the alias on `from`, and BelongsTo's alias is
+      // used only when it's the sole alias in the schema (odd label beats none).
+      const hasOne = sides.find(s => s.associationType === 'HasOne');
+      const belongsTo = sides.find(s => s.associationType === 'BelongsTo');
+      const fkOwner = belongsTo ?? hasOne ?? sides[0];
+      const parentModel = belongsTo ? belongsTo.relatedModel : fkOwner.modelName;
+      const childModel = belongsTo ? belongsTo.modelName : fkOwner.relatedModel;
+      const foreignKey = fkOwner.foreignKey;
+      // An explicit HasOne pairing declares 1-1 intent even if the column
+      // itself isn't marked unique. A lone BelongsTo with no reciprocal
+      // could just as well be the "many" side of an undeclared HasMany, so
+      // trust the FK column's actual uniqueness instead of assuming 1-1.
+      const fkAttr = sequelize.models[childModel]?.rawAttributes[foreignKey];
+      const type = hasOne || fkAttr?.unique ? '1-1' : '1-n';
+      return [
+        {
+          from: parentModel,
+          to: childModel,
+          type,
+          fieldName: (hasOne ?? belongsTo ?? sides[0]).fieldName,
+          fromColumn: findPrimaryKeyField(sequelize.models[parentModel]),
+          toColumn: foreignKey,
+          isFromOptional: isFkAttrNullable(fkAttr),
+          ...findForeignKeyActions(sequelize.models, childModel, foreignKey),
+        },
+      ];
+    });
 
     return { entities, relations };
   },

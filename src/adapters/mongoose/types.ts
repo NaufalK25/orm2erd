@@ -32,10 +32,7 @@ export interface MongooseSchemaType {
 // a sort direction. Compound `unique` indexes are the only way Mongoose
 // expresses a multi-column unique (single-field `unique: true` lives on the
 // path's own options instead).
-export type MongooseIndex = [
-  fields: Record<string, unknown>,
-  options: { unique?: boolean; name?: string } | undefined,
-];
+export type MongooseIndex = [fields: Record<string, unknown>, options: { unique?: boolean; name?: string } | undefined];
 
 // Mirrors the `Model` class's `modelName`/`schema` members in
 // `mongoose/types/models.d.ts` (~lines 625, 1218).

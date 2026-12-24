@@ -1,35 +1,37 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import prismaInternals from "@prisma/internals";
-import type { Field } from "@prisma/dmmf";
-import type { ORMAdapter, ResolvedEntry } from "../types";
-import type { CanonicalType, ERDModel, RelationAction } from "../../core/model";
-import { resolvePrismaConfigSchema } from "./config";
-import type { RelationSide } from "./types";
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import type { Field } from '@prisma/dmmf';
+import prismaInternals from '@prisma/internals';
+
+import type { CanonicalType, ERDModel, RelationAction } from '../../core/model';
+import type { ORMAdapter, ResolvedEntry } from '../types';
+import { resolvePrismaConfigSchema } from './config';
+import type { RelationSide } from './types';
 
 const PRISMA_SCALAR_TO_CANONICAL: Record<string, CanonicalType> = {
-  String: "string",
-  Int: "int",
-  Float: "float",
-  Decimal: "decimal",
-  Boolean: "boolean",
-  DateTime: "datetime",
-  Json: "json",
-  Bytes: "bytes",
-  BigInt: "bigint",
+  String: 'string',
+  Int: 'int',
+  Float: 'float',
+  Decimal: 'decimal',
+  Boolean: 'boolean',
+  DateTime: 'datetime',
+  Json: 'json',
+  Bytes: 'bytes',
+  BigInt: 'bigint',
 };
 
-function toCanonicalType(kind: Field["kind"], type: string): CanonicalType {
-  if (kind === "enum") return "enum";
-  return PRISMA_SCALAR_TO_CANONICAL[type] ?? "unknown";
+function toCanonicalType(kind: Field['kind'], type: string): CanonicalType {
+  if (kind === 'enum') return 'enum';
+  return PRISMA_SCALAR_TO_CANONICAL[type] ?? 'unknown';
 }
 
 const PRISMA_ACTION_TO_CANONICAL: Record<string, RelationAction> = {
-  Cascade: "cascade",
-  Restrict: "restrict",
-  SetNull: "set null",
-  NoAction: "no action",
-  SetDefault: "set default",
+  Cascade: 'cascade',
+  Restrict: 'restrict',
+  SetNull: 'set null',
+  NoAction: 'no action',
+  SetDefault: 'set default',
 };
 
 function toRelationAction(action?: string): RelationAction | undefined {
@@ -39,29 +41,29 @@ function toRelationAction(action?: string): RelationAction | undefined {
 // getDMMF() only needs schema shape, not a real connection, but Prisma
 // errors on missing datasource env vars unless these fields are stripped.
 function stripDatasourceUrls(content: string): string {
-  return content.replace(/^\s*(url|directUrl|shadowDatabaseUrl)\s*=.*$/gm, "");
+  return content.replace(/^\s*(url|directUrl|shadowDatabaseUrl)\s*=.*$/gm, '');
 }
 
-function resolveDefaultValue(defaultValue?: Field["default"]) {
+function resolveDefaultValue(defaultValue?: Field['default']) {
   if (defaultValue === undefined) {
     return undefined;
   }
 
   if (Array.isArray(defaultValue)) {
-    return defaultValue.join(", ");
+    return defaultValue.join(', ');
   }
 
   // Function-call defaults like @default(now()) come through DMMF as
   // { name: "now", args: [] } instead of a literal value.
-  if (typeof defaultValue === "object" && "name" in defaultValue) {
-    return `${defaultValue.name}(${defaultValue.args.join(", ")})`;
+  if (typeof defaultValue === 'object' && 'name' in defaultValue) {
+    return `${defaultValue.name}(${defaultValue.args.join(', ')})`;
   }
 
   return defaultValue.toString();
 }
 
 export const prismaAdapter: ORMAdapter = {
-  name: "prisma",
+  name: 'prisma',
 
   async resolveEntry(input, cwd) {
     const resolvedInput = resolve(cwd, input);
@@ -74,9 +76,7 @@ export const prismaAdapter: ORMAdapter = {
   },
 
   async extract(entry: ResolvedEntry): Promise<ERDModel> {
-    let schemas: Awaited<
-      ReturnType<typeof prismaInternals.getSchemaWithPath>
-    >["schemas"];
+    let schemas: Awaited<ReturnType<typeof prismaInternals.getSchemaWithPath>>['schemas'];
 
     try {
       ({ schemas } = await prismaInternals.getSchemaWithPath({
@@ -89,66 +89,49 @@ export const prismaAdapter: ORMAdapter = {
       );
     }
 
-    const sanitizedSchemas = schemas.map(
-      ([path, content]) =>
-        [path, stripDatasourceUrls(content)] as [string, string],
-    );
+    const sanitizedSchemas = schemas.map(([path, content]) => [path, stripDatasourceUrls(content)] as [string, string]);
 
     const dmmf = await prismaInternals.getDMMF({ datamodel: sanitizedSchemas });
 
-    const enumValuesByName = new Map(
-      dmmf.datamodel.enums.map((e) => [e.name, e.values.map((v) => v.name)]),
-    );
+    const enumValuesByName = new Map(dmmf.datamodel.enums.map(e => [e.name, e.values.map(v => v.name)]));
 
     // `@@index(...)` declarations: Datamodel.indexes aggregates every
     // index-like thing across all models (`@id`/`@unique`/`@@index`
     // /`@@fulltext`), so "normal" is the only type that isn't already
     // covered by primaryKey/uniques above.
-    const indexesByModel = new Map<
-      string,
-      { fields: string[]; name?: string }[]
-    >();
+    const indexesByModel = new Map<string, { fields: string[]; name?: string }[]>();
     for (const idx of dmmf.datamodel.indexes) {
-      if (idx.type !== "normal") continue;
+      if (idx.type !== 'normal') continue;
       const list = indexesByModel.get(idx.model) ?? [];
       list.push({
-        fields: idx.fields.map((f) => f.name),
+        fields: idx.fields.map(f => f.name),
         name: idx.name ?? idx.dbName,
       });
       indexesByModel.set(idx.model, list);
     }
 
-    const entities = dmmf.datamodel.models.map((model) => {
-      const foreignKeyFields = new Set(
-        model.fields.flatMap((f) => f.relationFromFields ?? []),
-      );
+    const entities = dmmf.datamodel.models.map(model => {
+      const foreignKeyFields = new Set(model.fields.flatMap(f => f.relationFromFields ?? []));
       const compositeKeyFields = new Set(model.primaryKey?.fields ?? []);
 
       // Composite PK / multi-column uniques the per-field booleans can't
       // express. Single-column ones (length 1) stay on isPrimaryKey/isUnique.
       const primaryKey =
-        model.primaryKey && model.primaryKey.fields.length > 1
-          ? [...model.primaryKey.fields]
-          : undefined;
-      const uniques = model.uniqueFields
-        .filter((u) => u.length > 1)
-        .map((u) => [...u]);
+        model.primaryKey && model.primaryKey.fields.length > 1 ? [...model.primaryKey.fields] : undefined;
+      const uniques = model.uniqueFields.filter(u => u.length > 1).map(u => [...u]);
       const indexes = indexesByModel.get(model.name);
 
       return {
         name: model.name,
         // `@@map("...")`: DMMF's `dbName` is null unless set explicitly.
-        tableName:
-          model.dbName && model.dbName !== model.name
-            ? model.dbName
-            : undefined,
+        tableName: model.dbName && model.dbName !== model.name ? model.dbName : undefined,
         primaryKey,
         uniques: uniques.length > 0 ? uniques : undefined,
         indexes,
         description: model.documentation,
         fields: model.fields
-          .filter((f) => f.kind !== "object")
-          .map((f) => ({
+          .filter(f => f.kind !== 'object')
+          .map(f => ({
             name: f.name,
             // `@map("...")`: same null-unless-explicit convention as dbName above.
             columnName: f.dbName && f.dbName !== f.name ? f.dbName : undefined,
@@ -159,11 +142,8 @@ export const prismaAdapter: ORMAdapter = {
             isForeignKey: foreignKeyFields.has(f.name),
             isNullable: !f.isRequired,
             isUnique: f.isUnique,
-            defaultValue: f.hasDefaultValue
-              ? resolveDefaultValue(f.default)
-              : undefined,
-            enumValues:
-              f.kind === "enum" ? enumValuesByName.get(f.type) : undefined,
+            defaultValue: f.hasDefaultValue ? resolveDefaultValue(f.default) : undefined,
+            enumValues: f.kind === 'enum' ? enumValuesByName.get(f.type) : undefined,
             description: f.documentation,
           })),
       };
@@ -174,7 +154,7 @@ export const prismaAdapter: ORMAdapter = {
     const sidesByRelationName = new Map<string, RelationSide[]>();
     for (const model of dmmf.datamodel.models) {
       for (const f of model.fields) {
-        if (f.kind !== "object" || !f.relationName) continue;
+        if (f.kind !== 'object' || !f.relationName) continue;
         const sides = sidesByRelationName.get(f.relationName) ?? [];
         sides.push({
           modelName: model.name,
@@ -192,7 +172,7 @@ export const prismaAdapter: ORMAdapter = {
       }
     }
 
-    const relations = Array.from(sidesByRelationName.values()).map((sides) => {
+    const relations = Array.from(sidesByRelationName.values()).map(sides => {
       if (sides.length < 2) {
         const [only] = sides;
         // A list field never carries relationFromFields, so hasFK is only
@@ -203,7 +183,7 @@ export const prismaAdapter: ORMAdapter = {
           return {
             from: only.relatedModel,
             to: only.modelName,
-            type: "1-1" as const,
+            type: '1-1' as const,
             fieldName: only.fieldName,
             fromColumn: only.refColumn,
             toColumn: only.fkColumn,
@@ -215,7 +195,7 @@ export const prismaAdapter: ORMAdapter = {
         return {
           from: only.modelName,
           to: only.relatedModel,
-          type: (only.isList ? "1-n" : "1-1") as "1-1" | "1-n" | "n-n",
+          type: (only.isList ? '1-n' : '1-1') as '1-1' | '1-n' | 'n-n',
           fieldName: only.fieldName,
         };
       }
@@ -227,7 +207,7 @@ export const prismaAdapter: ORMAdapter = {
         return {
           from: a.modelName,
           to: a.relatedModel,
-          type: "n-n" as const,
+          type: 'n-n' as const,
           fieldName: a.fieldName,
         };
       }
@@ -238,7 +218,7 @@ export const prismaAdapter: ORMAdapter = {
         return {
           from: oneSide.modelName,
           to: oneSide.relatedModel,
-          type: "1-n" as const,
+          type: '1-n' as const,
           fieldName: oneSide.fieldName,
           fromColumn: manySide.refColumn,
           toColumn: manySide.fkColumn,
@@ -257,7 +237,7 @@ export const prismaAdapter: ORMAdapter = {
       return {
         from: referenced.modelName,
         to: owner.modelName,
-        type: "1-1" as const,
+        type: '1-1' as const,
         fieldName: referenced.fieldName,
         fromColumn: owner.refColumn,
         toColumn: owner.fkColumn,

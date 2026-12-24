@@ -4,7 +4,7 @@
 // Sequelize and Mongoose adapters, which both need target-project env vars
 // (e.g. a DB connection string) available before importing the entry file.
 export function loadDotEnvFiles(): void {
-  for (const file of [".env.local", ".env"]) {
+  for (const file of ['.env.local', '.env']) {
     try {
       process.loadEnvFile(file);
     } catch {}

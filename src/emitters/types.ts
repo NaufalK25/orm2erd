@@ -1,12 +1,5 @@
-import type { ERDModel } from "../core/model";
-import type {
-  CaseMode,
-  InflectMode,
-  NameMode,
-  OutputFormat,
-  RelationLabelMode,
-  TypeMode,
-} from "../core/format";
+import type { CaseMode, InflectMode, NameMode, OutputFormat, RelationLabelMode, TypeMode } from '../core/format';
+import type { ERDModel } from '../core/model';
 
 export interface EmitOptions {
   typeMode: TypeMode;

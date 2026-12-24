@@ -1,5 +1,6 @@
-import { readFile, writeFile } from "node:fs/promises";
-import type { Entity, ERDModel, Field, Relation } from "./model";
+import { readFile, writeFile } from 'node:fs/promises';
+
+import type { Entity, ERDModel, Field, Relation } from './model';
 
 export const MODEL_SNAPSHOT_VERSION = 1;
 
@@ -16,12 +17,10 @@ export function modelSnapshotPath(outBase: string): string {
 // the caller falls back to the text diff: a soft-degrade case, not
 // correctness-critical the way checkOutput's ENOENT-only/rethrow-others
 // handling is for the diagram files themselves.
-export async function readModelSnapshot(
-  path: string,
-): Promise<ERDModel | null> {
+export async function readModelSnapshot(path: string): Promise<ERDModel | null> {
   let raw: string;
   try {
-    raw = await readFile(path, "utf-8");
+    raw = await readFile(path, 'utf-8');
   } catch {
     return null;
   }
@@ -36,12 +35,9 @@ export async function readModelSnapshot(
   }
 }
 
-export async function writeModelSnapshot(
-  path: string,
-  model: ERDModel,
-): Promise<void> {
+export async function writeModelSnapshot(path: string, model: ERDModel): Promise<void> {
   const snapshot: ModelSnapshot = { version: MODEL_SNAPSHOT_VERSION, model };
-  await writeFile(path, `${JSON.stringify(snapshot, null, 2)}\n`, "utf-8");
+  await writeFile(path, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf-8');
 }
 
 // Structural/DDL-relevant field properties only. `description` is
@@ -50,23 +46,23 @@ export async function writeModelSnapshot(
 // reintroduce the "wall of noise for a cosmetic edit" problem --summary
 // exists to fix.
 const FIELD_DIFF_PROPS = [
-  "type",
-  "nativeType",
-  "columnName",
-  "isNullable",
-  "isForeignKey",
-  "isPrimaryKey",
-  "isUnique",
-  "isList",
-  "defaultValue",
-  "enumValues",
+  'type',
+  'nativeType',
+  'columnName',
+  'isNullable',
+  'isForeignKey',
+  'isPrimaryKey',
+  'isUnique',
+  'isList',
+  'defaultValue',
+  'enumValues',
 ] as const satisfies readonly (keyof Field)[];
 
 const RELATION_DIFF_PROPS = [
-  "type",
-  "onDelete",
-  "onUpdate",
-  "isFromOptional",
+  'type',
+  'onDelete',
+  'onUpdate',
+  'isFromOptional',
 ] as const satisfies readonly (keyof Relation)[];
 
 export interface PropertyChange {
@@ -82,7 +78,7 @@ export interface FieldChange {
 
 export interface EntityDiff {
   entity: string;
-  status: "added" | "removed" | "changed";
+  status: 'added' | 'removed' | 'changed';
   tableNameChange?: { before?: string; after?: string };
   addedFields: string[];
   removedFields: string[];
@@ -93,7 +89,7 @@ export interface RelationDiff {
   from: string;
   to: string;
   fieldName?: string;
-  status: "added" | "removed" | "changed";
+  status: 'added' | 'removed' | 'changed';
   changes?: PropertyChange[];
 }
 
@@ -109,14 +105,10 @@ function valuesEqual(a: unknown, b: unknown): boolean {
   return a === b;
 }
 
-function diffProps<T>(
-  before: T,
-  after: T,
-  props: readonly (keyof T & string)[],
-): PropertyChange[] {
+function diffProps<T>(before: T, after: T, props: readonly (keyof T & string)[]): PropertyChange[] {
   return props
-    .filter((prop) => !valuesEqual(before[prop], after[prop]))
-    .map((prop) => ({
+    .filter(prop => !valuesEqual(before[prop], after[prop]))
+    .map(prop => ({
       property: prop,
       before: before[prop],
       after: after[prop],
@@ -124,15 +116,11 @@ function diffProps<T>(
 }
 
 function diffEntities(before: Entity, after: Entity): EntityDiff {
-  const beforeFields = new Map(before.fields.map((f) => [f.name, f]));
-  const afterFields = new Map(after.fields.map((f) => [f.name, f]));
+  const beforeFields = new Map(before.fields.map(f => [f.name, f]));
+  const afterFields = new Map(after.fields.map(f => [f.name, f]));
 
-  const addedFields = [...afterFields.keys()].filter(
-    (name) => !beforeFields.has(name),
-  );
-  const removedFields = [...beforeFields.keys()].filter(
-    (name) => !afterFields.has(name),
-  );
+  const addedFields = [...afterFields.keys()].filter(name => !beforeFields.has(name));
+  const removedFields = [...beforeFields.keys()].filter(name => !afterFields.has(name));
   const changedFields: FieldChange[] = [];
   for (const [name, afterField] of afterFields) {
     const beforeField = beforeFields.get(name);
@@ -144,13 +132,11 @@ function diffEntities(before: Entity, after: Entity): EntityDiff {
   }
 
   const tableNameChange =
-    before.tableName !== after.tableName
-      ? { before: before.tableName, after: after.tableName }
-      : undefined;
+    before.tableName !== after.tableName ? { before: before.tableName, after: after.tableName } : undefined;
 
   return {
     entity: after.name,
-    status: "changed",
+    status: 'changed',
     tableNameChange,
     addedFields,
     removedFields,
@@ -160,8 +146,8 @@ function diffEntities(before: Entity, after: Entity): EntityDiff {
 
 function entityDiffIsEmpty(diff: EntityDiff): boolean {
   return (
-    diff.status !== "added" &&
-    diff.status !== "removed" &&
+    diff.status !== 'added' &&
+    diff.status !== 'removed' &&
     !diff.tableNameChange &&
     diff.addedFields.length === 0 &&
     diff.removedFields.length === 0 &&
@@ -170,8 +156,8 @@ function entityDiffIsEmpty(diff: EntityDiff): boolean {
 }
 
 function diffEntityLists(before: Entity[], after: Entity[]): EntityDiff[] {
-  const beforeByName = new Map(before.map((e) => [e.name, e]));
-  const afterByName = new Map(after.map((e) => [e.name, e]));
+  const beforeByName = new Map(before.map(e => [e.name, e]));
+  const afterByName = new Map(after.map(e => [e.name, e]));
   const diffs: EntityDiff[] = [];
 
   for (const entity of after) {
@@ -179,8 +165,8 @@ function diffEntityLists(before: Entity[], after: Entity[]): EntityDiff[] {
     if (!prior) {
       diffs.push({
         entity: entity.name,
-        status: "added",
-        addedFields: entity.fields.map((f) => f.name),
+        status: 'added',
+        addedFields: entity.fields.map(f => f.name),
         removedFields: [],
         changedFields: [],
       });
@@ -196,9 +182,9 @@ function diffEntityLists(before: Entity[], after: Entity[]): EntityDiff[] {
     if (!afterByName.has(entity.name)) {
       diffs.push({
         entity: entity.name,
-        status: "removed",
+        status: 'removed',
         addedFields: [],
-        removedFields: entity.fields.map((f) => f.name),
+        removedFields: entity.fields.map(f => f.name),
         changedFields: [],
       });
     }
@@ -237,9 +223,7 @@ function matchRelationGroup(
   for (let i = remainingBefore.length - 1; i >= 0; i--) {
     const identity = relationIdentity(remainingBefore[i]);
     if (!identity) continue;
-    const j = remainingAfter.findIndex(
-      (rel) => relationIdentity(rel) === identity,
-    );
+    const j = remainingAfter.findIndex(rel => relationIdentity(rel) === identity);
     if (j === -1) continue;
     pairs.push({ before: remainingBefore[i], after: remainingAfter[j] });
     remainingBefore.splice(i, 1);
@@ -248,10 +232,7 @@ function matchRelationGroup(
 
   // Positional fallback for whatever's left (typically both sides lacking
   // any identity signal at all, best-effort, order-dependent).
-  const positionalCount = Math.min(
-    remainingBefore.length,
-    remainingAfter.length,
-  );
+  const positionalCount = Math.min(remainingBefore.length, remainingAfter.length);
   for (let i = 0; i < positionalCount; i++) {
     pairs.push({ before: remainingBefore[i], after: remainingAfter[i] });
   }
@@ -272,10 +253,7 @@ function groupByEndpoints(relations: Relation[]): Map<string, Relation[]> {
   return groups;
 }
 
-function diffRelationLists(
-  before: Relation[],
-  after: Relation[],
-): RelationDiff[] {
+function diffRelationLists(before: Relation[], after: Relation[]): RelationDiff[] {
   const beforeGroups = groupByEndpoints(before);
   const afterGroups = groupByEndpoints(after);
 
@@ -283,10 +261,7 @@ function diffRelationLists(
   const allKeys = new Set([...beforeGroups.keys(), ...afterGroups.keys()]);
 
   for (const key of allKeys) {
-    const { pairs, removed, added } = matchRelationGroup(
-      beforeGroups.get(key) ?? [],
-      afterGroups.get(key) ?? [],
-    );
+    const { pairs, removed, added } = matchRelationGroup(beforeGroups.get(key) ?? [], afterGroups.get(key) ?? []);
 
     for (const { before: priorRel, after: rel } of pairs) {
       const changes = diffProps(priorRel, rel, RELATION_DIFF_PROPS);
@@ -295,7 +270,7 @@ function diffRelationLists(
           from: rel.from,
           to: rel.to,
           fieldName: rel.fieldName,
-          status: "changed",
+          status: 'changed',
           changes,
         });
       }
@@ -306,7 +281,7 @@ function diffRelationLists(
         from: rel.from,
         to: rel.to,
         fieldName: rel.fieldName,
-        status: "added",
+        status: 'added',
       });
     }
     for (const rel of removed) {
@@ -314,7 +289,7 @@ function diffRelationLists(
         from: rel.from,
         to: rel.to,
         fieldName: rel.fieldName,
-        status: "removed",
+        status: 'removed',
       });
     }
   }
@@ -334,30 +309,25 @@ export function isModelDiffEmpty(diff: ModelDiff): boolean {
 }
 
 function formatValue(value: unknown): string {
-  if (value === undefined) return "(none)";
-  if (Array.isArray(value)) return `[${value.join(", ")}]`;
-  if (typeof value === "string") return `"${value}"`;
+  if (value === undefined) return '(none)';
+  if (Array.isArray(value)) return `[${value.join(', ')}]`;
+  if (typeof value === 'string') return `"${value}"`;
   return String(value);
 }
 
 function formatPropertyChanges(changes: PropertyChange[]): string {
-  return changes
-    .map(
-      (c) =>
-        `${c.property} (${formatValue(c.before)} → ${formatValue(c.after)})`,
-    )
-    .join(", ");
+  return changes.map(c => `${c.property} (${formatValue(c.before)} → ${formatValue(c.after)})`).join(', ');
 }
 
 export function formatModelDiff(diff: ModelDiff): string[] {
   const lines: string[] = [];
 
   for (const entity of diff.entities) {
-    if (entity.status === "added") {
+    if (entity.status === 'added') {
       lines.push(`${entity.entity}: added (new entity)`);
       continue;
     }
-    if (entity.status === "removed") {
+    if (entity.status === 'removed') {
       lines.push(`${entity.entity}: removed`);
       continue;
     }
@@ -373,34 +343,28 @@ export function formatModelDiff(diff: ModelDiff): string[] {
       lines.push(`${entity.entity}: -column "${field}"`);
     }
     for (const change of entity.changedFields) {
-      lines.push(
-        `${entity.entity}.${change.field}: ${formatPropertyChanges(change.changes)}`,
-      );
+      lines.push(`${entity.entity}.${change.field}: ${formatPropertyChanges(change.changes)}`);
     }
   }
 
   for (const rel of diff.relations) {
-    if (rel.status === "added") {
+    if (rel.status === 'added') {
       lines.push(`${rel.from} → ${rel.to}: relation added`);
       continue;
     }
-    if (rel.status === "removed") {
+    if (rel.status === 'removed') {
       lines.push(`${rel.from} → ${rel.to}: relation removed`);
       continue;
     }
-    const cardinalityChange = rel.changes?.find((c) => c.property === "type");
+    const cardinalityChange = rel.changes?.find(c => c.property === 'type');
     if (cardinalityChange) {
       lines.push(
         `${rel.from} → ${rel.to}: cardinality changed (${cardinalityChange.before} → ${cardinalityChange.after})`,
       );
     }
-    const otherChanges = (rel.changes ?? []).filter(
-      (c) => c.property !== "type",
-    );
+    const otherChanges = (rel.changes ?? []).filter(c => c.property !== 'type');
     if (otherChanges.length > 0) {
-      lines.push(
-        `${rel.from} → ${rel.to}: ${formatPropertyChanges(otherChanges)}`,
-      );
+      lines.push(`${rel.from} → ${rel.to}: ${formatPropertyChanges(otherChanges)}`);
     }
   }
 

@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 export interface PackageJson {
   version: string;
@@ -12,10 +12,10 @@ export interface PackageJson {
 // failure (missing file, invalid JSON) so callers can just bail detection
 // rather than branch on the specific reason.
 export function readPackageJson(cwd: string): PackageJson | undefined {
-  const packageJsonPath = resolve(cwd, "package.json");
+  const packageJsonPath = resolve(cwd, 'package.json');
   if (!existsSync(packageJsonPath)) return undefined;
   try {
-    return JSON.parse(readFileSync(packageJsonPath, "utf-8"));
+    return JSON.parse(readFileSync(packageJsonPath, 'utf-8'));
   } catch {
     return undefined;
   }

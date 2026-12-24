@@ -55,12 +55,11 @@ export interface TypeOrmIndexMetadata {
 
 // Mirrors `metadata/types/OnDeleteType.ts`/`OnUpdateType.ts`. "DEFAULT" (not
 // "SET DEFAULT") is TypeORM's own spelling for that action.
-export type TypeOrmForeignKeyAction =
-  "RESTRICT" | "CASCADE" | "SET NULL" | "DEFAULT" | "NO ACTION";
+export type TypeOrmForeignKeyAction = 'RESTRICT' | 'CASCADE' | 'SET NULL' | 'DEFAULT' | 'NO ACTION';
 
 // Mirrors `metadata/RelationMetadata.ts`.
 export interface TypeOrmRelationMetadata {
-  relationType: "one-to-one" | "one-to-many" | "many-to-one" | "many-to-many";
+  relationType: 'one-to-one' | 'one-to-many' | 'many-to-one' | 'many-to-many';
   propertyName: string;
   isOwning: boolean;
   joinColumns: TypeOrmColumnMetadata[];
@@ -81,13 +80,7 @@ export interface TypeOrmEntityMetadata {
   // `name` unless an explicit `@Entity("...")`/`@Entity({ name: "..." })`
   // or a custom naming strategy transforms it.
   tableName: string;
-  tableType:
-    | "regular"
-    | "view"
-    | "junction"
-    | "closure"
-    | "closure-junction"
-    | "entity-child";
+  tableType: 'regular' | 'view' | 'junction' | 'closure' | 'closure-junction' | 'entity-child';
   columns: TypeOrmColumnMetadata[];
   relations: TypeOrmRelationMetadata[];
   uniques: TypeOrmUniqueMetadata[];

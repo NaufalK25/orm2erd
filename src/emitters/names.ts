@@ -1,7 +1,7 @@
-import type { Entity, ERDModel, Field } from "../core/model";
-import type { CaseMode, InflectMode, NameMode } from "../core/format";
-import { toCase } from "../core/case-transform";
-import { applyInflect } from "../core/inflect";
+import { toCase } from '../core/case-transform';
+import type { CaseMode, InflectMode, NameMode } from '../core/format';
+import { applyInflect } from '../core/inflect';
+import type { Entity, ERDModel, Field } from '../core/model';
 
 /**
  * Resolves display identifiers for entities/fields under a `NameMode`, built
@@ -39,12 +39,12 @@ export interface NameResolver {
 export function buildNameResolver(
   model: ERDModel,
   mode: NameMode,
-  caseMode: CaseMode = "preserve",
-  inflectMode: InflectMode = "preserve",
+  caseMode: CaseMode = 'preserve',
+  inflectMode: InflectMode = 'preserve',
 ): NameResolver {
   const idFor = new Map<string, string>();
 
-  if (mode === "model") {
+  if (mode === 'model') {
     for (const entity of model.entities) idFor.set(entity.name, entity.name);
   } else {
     const claimedBy = new Map<string, string>();
@@ -65,32 +65,22 @@ export function buildNameResolver(
   }
 
   return {
-    entityId: (name) =>
-      toCase(applyInflect(idFor.get(name) ?? name, inflectMode), caseMode),
-    entityAlias: (name) => {
-      if (mode !== "both") return undefined;
+    entityId: name => toCase(applyInflect(idFor.get(name) ?? name, inflectMode), caseMode),
+    entityAlias: name => {
+      if (mode !== 'both') return undefined;
       const id = idFor.get(name) ?? name;
       return id !== name ? name : undefined;
     },
-    fieldId: (field) =>
-      toCase(
-        mode === "model" ? field.name : (field.columnName ?? field.name),
-        caseMode,
-      ),
-    fieldAlias: (field) => {
-      if (mode !== "both") return undefined;
-      return field.columnName && field.columnName !== field.name
-        ? field.name
-        : undefined;
+    fieldId: field => toCase(mode === 'model' ? field.name : (field.columnName ?? field.name), caseMode),
+    fieldAlias: field => {
+      if (mode !== 'both') return undefined;
+      return field.columnName && field.columnName !== field.name ? field.name : undefined;
     },
     fieldIdByName: (entity, fieldName) => {
-      const field = entity.fields.find((f) => f.name === fieldName);
+      const field = entity.fields.find(f => f.name === fieldName);
       if (!field) return toCase(fieldName, caseMode);
-      return toCase(
-        mode === "model" ? field.name : (field.columnName ?? field.name),
-        caseMode,
-      );
+      return toCase(mode === 'model' ? field.name : (field.columnName ?? field.name), caseMode);
     },
-    applyCase: (identifier) => toCase(identifier, caseMode),
+    applyCase: identifier => toCase(identifier, caseMode),
   };
 }

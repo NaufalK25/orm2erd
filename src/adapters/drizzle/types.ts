@@ -2,8 +2,7 @@
 // from the target project's own drizzle-orm (see `requireFromTarget`), and all
 // of it is drizzle-orm's public API, the same surface drizzle-kit uses.
 
-export type DrizzleDialectName =
-  "postgresql" | "mysql" | "sqlite" | "turso" | "singlestore" | "gel";
+export type DrizzleDialectName = 'postgresql' | 'mysql' | 'sqlite' | 'turso' | 'singlestore' | 'gel';
 
 // Mirrors the subset of drizzle-kit's `Config` type (index.d.ts) this
 // adapter reads. `defineConfig()` is an identity function, so a config file
@@ -11,7 +10,7 @@ export type DrizzleDialectName =
 export interface DrizzleKitConfig {
   dialect: DrizzleDialectName;
   schema?: string | string[];
-  casing?: "camelCase" | "snake_case";
+  casing?: 'camelCase' | 'snake_case';
 }
 
 // Mirrors `Column` (column.ts), trimmed to what this adapter reads.
@@ -119,5 +118,5 @@ export interface DrizzleCasingModule {
 // defaults and functional-index expressions to displayable text, without a
 // live DB connection.
 export interface DrizzleDialectInstance {
-  sqlToQuery(sql: unknown, invokeSource?: "indexes"): { sql: string };
+  sqlToQuery(sql: unknown, invokeSource?: 'indexes'): { sql: string };
 }

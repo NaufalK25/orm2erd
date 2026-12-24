@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 
 export interface TscBuild {
   outDir: string;
@@ -11,7 +11,7 @@ export interface TscBuild {
 function findNearestTsconfig(fromDir: string): string | undefined {
   let dir = fromDir;
   while (true) {
-    const candidate = join(dir, "tsconfig.json");
+    const candidate = join(dir, 'tsconfig.json');
     if (existsSync(candidate)) return candidate;
     const parent = dirname(dir);
     if (parent === dir) return undefined;
@@ -22,11 +22,7 @@ function findNearestTsconfig(fromDir: string): string | undefined {
 // TypeORM/MikroORM classic decorators need `experimentalDecorators` and
 // `emitDecoratorMetadata`, which esbuild (inside tsImport) doesn't support,
 // so decorated .ts is compiled with the target's own tsc + tsconfig first.
-export function runTargetTsc(
-  fromDir: string,
-  orm: "TypeORM" | "MikroORM",
-  extraArgs: string[] = [],
-): TscBuild {
+export function runTargetTsc(fromDir: string, orm: 'TypeORM' | 'MikroORM', extraArgs: string[] = []): TscBuild {
   const tsconfigPath = findNearestTsconfig(fromDir);
   if (!tsconfigPath) {
     throw new Error(
@@ -36,14 +32,10 @@ export function runTargetTsc(
   const projectRoot = dirname(tsconfigPath);
 
   // Trailing slash: createRequire(dir) would resolve from dir's parent.
-  const targetRequire = createRequire(join(fromDir, "/"));
+  const targetRequire = createRequire(join(fromDir, '/'));
   let tscBinPath: string;
   try {
-    tscBinPath = join(
-      dirname(targetRequire.resolve("typescript/package.json")),
-      "bin",
-      "tsc",
-    );
+    tscBinPath = join(dirname(targetRequire.resolve('typescript/package.json')), 'bin', 'tsc');
   } catch (err) {
     throw new Error(
       `Could not resolve "typescript" from "${fromDir}". It's needed to compile ${orm}'s decorated entities correctly. Install it in the target project, or point --entry at already-compiled JS output instead.`,
@@ -55,32 +47,30 @@ export function runTargetTsc(
   // usual upward node_modules search still finds the target's own installed
   // packages (the ORM, reflect-metadata, ...) when the compiled output is
   // later imported: a temp dir elsewhere would resolve against nothing.
-  const outDir = mkdtempSync(
-    join(projectRoot, `.orm2erd-${orm.toLowerCase()}-build-`),
-  );
+  const outDir = mkdtempSync(join(projectRoot, `.orm2erd-${orm.toLowerCase()}-build-`));
   // Force CommonJS output and pin it with our own package.json, regardless
   // of what the nearest real ancestor package.json says: outDir has none of
   // its own, so without this, Node would fall back to whatever "type" the
   // target project (or some further ancestor) happens to declare, and
   // misinterpret the emitted CJS as ESM if that says "module".
-  writeFileSync(join(outDir, "package.json"), '{"type":"commonjs"}');
+  writeFileSync(join(outDir, 'package.json'), '{"type":"commonjs"}');
 
   try {
     execFileSync(
       process.execPath,
       [
         tscBinPath,
-        "-p",
+        '-p',
         tsconfigPath,
-        "--outDir",
+        '--outDir',
         outDir,
-        "--rootDir",
+        '--rootDir',
         projectRoot,
-        "--module",
-        "commonjs",
+        '--module',
+        'commonjs',
         ...extraArgs,
       ],
-      { stdio: "pipe" },
+      { stdio: 'pipe' },
     );
   } catch {
     // noEmitOnError defaults to false, so tsc still emits output even when

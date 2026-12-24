@@ -1,19 +1,19 @@
-import type { OutputFormat } from "../core/format";
-import type { Emitter } from "./types";
-import { mermaidEmitter } from "./mermaid";
-import { dbmlEmitter } from "./dbml";
-import { plantumlEmitter } from "./plantuml";
-import { d2Emitter } from "./d2";
-import { nomnomlEmitter } from "./nomnoml";
-import { quickdbdEmitter } from "./quickdbd";
-import { graphvizdotEmitter } from "./graphvizdot";
-import { structurizrEmitter } from "./structurizr";
-import { pikchrEmitter } from "./pikchr";
-import { erEmitter } from "./er";
-import { drawioEmitter } from "./drawio";
-import { excalidrawEmitter } from "./excalidraw";
+import type { OutputFormat } from '../core/format';
+import { d2Emitter } from './d2';
+import { dbmlEmitter } from './dbml';
+import { drawioEmitter } from './drawio';
+import { erEmitter } from './er';
+import { excalidrawEmitter } from './excalidraw';
+import { graphvizdotEmitter } from './graphvizdot';
+import { mermaidEmitter } from './mermaid';
+import { nomnomlEmitter } from './nomnoml';
+import { pikchrEmitter } from './pikchr';
+import { plantumlEmitter } from './plantuml';
+import { quickdbdEmitter } from './quickdbd';
+import { structurizrEmitter } from './structurizr';
+import type { Emitter } from './types';
 
-export type { Emitter, EmitOptions } from "./types";
+export type { EmitOptions, Emitter } from './types';
 
 export const emitters: Partial<Record<OutputFormat, Emitter>> = {
   mermaid: mermaidEmitter,

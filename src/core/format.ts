@@ -1,30 +1,30 @@
 export type OutputFormat =
-  | "mermaid"
-  | "dbml"
-  | "plantuml"
-  | "d2"
-  | "nomnoml"
-  | "quickdbd"
-  | "graphvizdot"
-  | "structurizr"
-  | "pikchr"
-  | "er"
-  | "drawio"
-  | "excalidraw";
+  | 'mermaid'
+  | 'dbml'
+  | 'plantuml'
+  | 'd2'
+  | 'nomnoml'
+  | 'quickdbd'
+  | 'graphvizdot'
+  | 'structurizr'
+  | 'pikchr'
+  | 'er'
+  | 'drawio'
+  | 'excalidraw';
 
-export type TypeMode = "canonical" | "native";
+export type TypeMode = 'canonical' | 'native';
 
 /**
  * How entity/field identifiers are displayed: the ORM's own model/field
  * names, the physical table/column names, or both together.
  */
-export type NameMode = "model" | "table" | "both";
+export type NameMode = 'model' | 'table' | 'both';
 
 /**
  * How a relation's edge label is built from `Relation.fieldName` (the
  * association alias) and `Relation.toColumn` (the FK column).
  */
-export type RelationLabelMode = "alias" | "column" | "both";
+export type RelationLabelMode = 'alias' | 'column' | 'both';
 
 /**
  * Letter-casing applied to rendered *identifiers* (entity/field/enum-type
@@ -33,15 +33,7 @@ export type RelationLabelMode = "alias" | "column" | "both";
  * already uses.
  */
 export type CaseMode =
-  | "preserve"
-  | "snake"
-  | "screaming_snake"
-  | "camel"
-  | "pascal"
-  | "kebab"
-  | "title"
-  | "lower"
-  | "upper";
+  'preserve' | 'snake' | 'screaming_snake' | 'camel' | 'pascal' | 'kebab' | 'title' | 'lower' | 'upper';
 
 /**
  * Pluralizes/singularizes rendered *entity/table* identifiers only: never
@@ -49,4 +41,4 @@ export type CaseMode =
  * `"preserve"` (default) keeps whatever number the source ORM/DB already
  * uses.
  */
-export type InflectMode = "preserve" | "plural" | "singular";
+export type InflectMode = 'preserve' | 'plural' | 'singular';

@@ -1,15 +1,17 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
-import type { Writable } from "node:stream";
-import clipboardy from "clipboardy";
-import pc from "picocolors";
-import { outro, spinner } from "@clack/prompts";
-import type { ORMAdapter } from "../adapters";
-import { checkOutput } from "../core/check";
-import type { OutputFormat } from "../core/format";
-import { withGuardedExit } from "../core/guard-exit";
-import { friendlyImportHint } from "../core/import-hints";
-import type { ERDModel } from "../core/model";
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import type { Writable } from 'node:stream';
+
+import { outro, spinner } from '@clack/prompts';
+import clipboardy from 'clipboardy';
+import pc from 'picocolors';
+
+import type { ORMAdapter } from '../adapters';
+import { checkOutput } from '../core/check';
+import type { OutputFormat } from '../core/format';
+import { withGuardedExit } from '../core/guard-exit';
+import { friendlyImportHint } from '../core/import-hints';
+import type { ERDModel } from '../core/model';
 import {
   diffModel,
   formatModelDiff,
@@ -17,11 +19,11 @@ import {
   modelSnapshotPath,
   readModelSnapshot,
   writeModelSnapshot,
-} from "../core/model-diff";
-import { resolveOutPath } from "../core/out-path";
-import { withSuppressedOutput } from "../core/suppress-output";
-import type { EmitOptions, Emitter } from "../emitters";
-import { icon, renderDiff } from "./render";
+} from '../core/model-diff';
+import { resolveOutPath } from '../core/out-path';
+import { withSuppressedOutput } from '../core/suppress-output';
+import type { EmitOptions, Emitter } from '../emitters';
+import { icon, renderDiff } from './render';
 
 export interface Output {
   path: string;
@@ -40,10 +42,7 @@ export interface PhaseReporter {
 // to narrate each pipeline phase, plus the terminal outputs for --stdout and
 // the final success/failure lines: all of it shares the same "are we
 // interactive" branching, so it lives behind one small interface.
-export function createPhaseReporter(
-  interactive: boolean,
-  stdout: boolean,
-): PhaseReporter {
+export function createPhaseReporter(interactive: boolean, stdout: boolean): PhaseReporter {
   // withSuppressedOutput patches process.stdout.write to a no-op during
   // extract(), which would also swallow the spinner's own renders. Capture
   // the real write fn before that patch exists so the spinner (and
@@ -69,7 +68,7 @@ export function createPhaseReporter(
     realStdoutWrite,
     statusLog,
     async next(label) {
-      const line = `${icon("⚙️ ")}${label}`;
+      const line = `${icon('⚙️ ')}${label}`;
       if (interactive) {
         if (!started) {
           s?.start(line);
@@ -81,17 +80,17 @@ export function createPhaseReporter(
         // (e.g. importing the target's models) are one long synchronous block
         // that starves that interval entirely, so without yielding here first,
         // the label would never render before the block already finished.
-        await new Promise((resolve) => setTimeout(resolve, 150));
+        await new Promise(resolve => setTimeout(resolve, 150));
       } else {
         statusLog(line);
       }
     },
     succeed(summary) {
       if (interactive) {
-        s?.stop(pc.green(`${icon("✔", "o")}${summary}`));
-        outro(pc.green(`${icon("✔", "o")}Done`));
+        s?.stop(pc.green(`${icon('✔', 'o')}${summary}`));
+        outro(pc.green(`${icon('✔', 'o')}Done`));
       } else {
-        statusLog(pc.green(`${icon("✔", "o")}${summary}`));
+        statusLog(pc.green(`${icon('✔', 'o')}${summary}`));
       }
     },
     fail(err) {
@@ -100,9 +99,9 @@ export function createPhaseReporter(
       if (interactive) {
         const fullMessage = hint ? `${message}\n${pc.dim(hint)}` : message;
         s?.error(fullMessage);
-        outro(pc.red(`${icon("✖", "x")}Failed`));
+        outro(pc.red(`${icon('✖', 'x')}Failed`));
       } else {
-        console.error(pc.red(`${icon("✖", "x")}${message}`));
+        console.error(pc.red(`${icon('✖', 'x')}${message}`));
         if (hint) console.error(pc.dim(hint));
       }
     },
@@ -115,25 +114,16 @@ export interface CheckContext {
   summary: boolean;
 }
 
-export async function runCheck(
-  outputs: Output[],
-  ctx: CheckContext,
-): Promise<never> {
-  const results = await Promise.all(
-    outputs.map((o) => checkOutput(o.path, o.content)),
-  );
-  const failed = results.filter((r) => r.status !== "ok");
+export async function runCheck(outputs: Output[], ctx: CheckContext): Promise<never> {
+  const results = await Promise.all(outputs.map(o => checkOutput(o.path, o.content)));
+  const failed = results.filter(r => r.status !== 'ok');
 
   if (failed.length === 0) {
-    console.log(
-      pc.green(
-        `${icon("✔", "o")}ERD up to date (${results.map((r) => r.path).join(", ")})`,
-      ),
-    );
+    console.log(pc.green(`${icon('✔', 'o')}ERD up to date (${results.map(r => r.path).join(', ')})`));
     process.exit(0);
   }
 
-  const drifted = failed.some((r) => r.status === "drift");
+  const drifted = failed.some(r => r.status === 'drift');
 
   // Resolved once, up front, so the per-file loop below knows whether to
   // print the raw diff or defer to the structural summary instead.
@@ -149,7 +139,7 @@ export async function runCheck(
       const diff = diffModel(previous, ctx.model);
       if (isModelDiffEmpty(diff)) {
         structuralNote =
-          "No structural (schema-level) differences found: the on-disk content differs only in formatting/ordering. Showing the text diff instead.";
+          'No structural (schema-level) differences found: the on-disk content differs only in formatting/ordering. Showing the text diff instead.';
       } else {
         structuralLines = formatModelDiff(diff);
       }
@@ -157,28 +147,18 @@ export async function runCheck(
   }
 
   for (const r of failed) {
-    if (r.status === "missing") {
-      console.error(
-        pc.red(
-          `${icon("✖", "x")}${r.path} does not exist. Run without --check to create it.`,
-        ),
-      );
+    if (r.status === 'missing') {
+      console.error(pc.red(`${icon('✖', 'x')}${r.path} does not exist. Run without --check to create it.`));
       continue;
     }
-    console.error(
-      pc.yellow(
-        `${icon("≠", "~")}${r.path} is out of date${structuralLines ? "" : ":"}`,
-      ),
-    );
+    console.error(pc.yellow(`${icon('≠', '~')}${r.path} is out of date${structuralLines ? '' : ':'}`));
     if (!structuralLines) {
       console.error(renderDiff(r.path, r.rows ?? []));
     }
   }
 
   if (structuralLines) {
-    console.error(
-      pc.yellow(`${icon("≠", "~")}Structural (schema-level) drift:`),
-    );
+    console.error(pc.yellow(`${icon('≠', '~')}Structural (schema-level) drift:`));
     for (const line of structuralLines) {
       console.error(`  ${line}`);
     }
@@ -186,45 +166,30 @@ export async function runCheck(
     console.error(pc.dim(structuralNote));
   }
 
-  console.error(pc.dim("\nRun orm2erd without --check to regenerate."));
+  console.error(pc.dim('\nRun orm2erd without --check to regenerate.'));
   process.exit(1);
 }
 
-function writeStdout(
-  phase: PhaseReporter,
-  output: Output,
-  format: OutputFormat,
-) {
+function writeStdout(phase: PhaseReporter, output: Output, format: OutputFormat) {
   const content = output.content;
-  phase.realStdoutWrite(content.endsWith("\n") ? content : `${content}\n`);
-  phase.statusLog(
-    pc.dim(`${icon("✔", "o")}Printed ${format} diagram to stdout`),
-  );
+  phase.realStdoutWrite(content.endsWith('\n') ? content : `${content}\n`);
+  phase.statusLog(pc.dim(`${icon('✔', 'o')}Printed ${format} diagram to stdout`));
 }
 
-async function writeClipboard(
-  phase: PhaseReporter,
-  output: Output,
-  format: OutputFormat,
-) {
+async function writeClipboard(phase: PhaseReporter, output: Output, format: OutputFormat) {
   await clipboardy.write(output.content);
   phase.succeed(`Copied ${format} diagram to clipboard`);
 }
 
-export async function writeFiles(
-  phase: PhaseReporter,
-  outBase: string,
-  outputs: Output[],
-  model: ERDModel,
-) {
+export async function writeFiles(phase: PhaseReporter, outBase: string, outputs: Output[], model: ERDModel) {
   const outDir = dirname(outBase);
-  if (outDir !== ".") {
+  if (outDir !== '.') {
     await mkdir(outDir, { recursive: true });
   }
 
   const written: string[] = [];
   for (const { path, content } of outputs) {
-    await writeFile(path, content, "utf-8");
+    await writeFile(path, content, 'utf-8');
     written.push(path);
   }
 
@@ -232,7 +197,7 @@ export async function writeFiles(
   await writeModelSnapshot(snapshotPath, model);
   written.push(snapshotPath);
 
-  phase.succeed(`Written to ${written.join(", ")}`);
+  phase.succeed(`Written to ${written.join(', ')}`);
 }
 
 export interface RunOptions {
@@ -267,19 +232,17 @@ export async function generateAndWrite({
   const phase = createPhaseReporter(interactive, stdoutFlag);
 
   try {
-    await phase.next("Resolving entry…");
+    await phase.next('Resolving entry…');
     const entry = await adapter.resolveEntry(entryPath, cwd);
 
-    await phase.next("Parsing schema…");
+    await phase.next('Parsing schema…');
     const model = await withGuardedExit(() =>
-      verbose
-        ? adapter.extract(entry)
-        : withSuppressedOutput(() => adapter.extract(entry)),
+      verbose ? adapter.extract(entry) : withSuppressedOutput(() => adapter.extract(entry)),
     );
 
-    await phase.next("Generating diagram(s)…");
-    const allExtensions = selectedEmitters.map((e) => e.fileExtension);
-    const outputs: Output[] = selectedEmitters.map((emitter) => ({
+    await phase.next('Generating diagram(s)…');
+    const allExtensions = selectedEmitters.map(e => e.fileExtension);
+    const outputs: Output[] = selectedEmitters.map(emitter => ({
       path: resolveOutPath(outBase, emitter.fileExtension, allExtensions),
       content: emitter.emit(model, emitOptions),
     }));
@@ -294,7 +257,7 @@ export async function generateAndWrite({
     }
 
     if (copy) {
-      await phase.next("Copying to clipboard…");
+      await phase.next('Copying to clipboard…');
       await writeClipboard(phase, outputs[0], selectedEmitters[0].format);
     }
 
@@ -302,7 +265,7 @@ export async function generateAndWrite({
       process.exit(0);
     }
 
-    await phase.next("Writing output…");
+    await phase.next('Writing output…');
     await writeFiles(phase, outBase, outputs, model);
 
     // Importing the target codebase can leave open handles (DB connection,

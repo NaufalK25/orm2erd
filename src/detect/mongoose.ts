@@ -1,22 +1,19 @@
-import { dirname } from "node:path";
-import type { Detector } from "./types";
-import {
-  confidenceFromCandidates,
-  findFallbackModelDirs,
-  findFilesByContent,
-} from "./shared";
-import { readPackageJson } from "../core/package";
-import { looksLikeMongooseSchemaSource } from "../adapters/mongoose/schema-source";
+import { dirname } from 'node:path';
+
+import { looksLikeMongooseSchemaSource } from '../adapters/mongoose/schema-source';
+import { readPackageJson } from '../core/package';
+import { confidenceFromCandidates, findFallbackModelDirs, findFilesByContent } from './shared';
+import type { Detector } from './types';
 
 // Mongoose has no config file or folder convention, so this content scan is
 // the fallback of last resort.
 function findMongooseSchemaDirs(cwd: string): string[] {
   const files = findFilesByContent(cwd, looksLikeMongooseSchemaSource);
-  return Array.from(new Set(files.map((f) => dirname(f))));
+  return Array.from(new Set(files.map(f => dirname(f))));
 }
 
 export const mongooseDetector: Detector = {
-  name: "mongoose",
+  name: 'mongoose',
 
   async detect(cwd) {
     const candidates: string[] = [];
@@ -27,8 +24,7 @@ export const mongooseDetector: Detector = {
     }
 
     const hasMongooseDep =
-      Boolean(packageJson?.dependencies?.mongoose) ||
-      Boolean(packageJson?.devDependencies?.mongoose);
+      Boolean(packageJson?.dependencies?.mongoose) || Boolean(packageJson?.devDependencies?.mongoose);
 
     if (!hasMongooseDep) {
       return { found: false, candidates, confidence: 0 };

@@ -1,7 +1,8 @@
-import { createRequire } from "node:module";
-import { dirname } from "node:path";
-import { pathToFileURL } from "node:url";
-import { tsImport } from "tsx/esm/api";
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import { tsImport } from 'tsx/esm/api';
 
 // Imports one of the target project's own files via tsx. tsImport loads it
 // as ESM, where the CJS globals don't exist: polyfilled first, since real
@@ -19,17 +20,10 @@ export async function importTarget(path: string): Promise<unknown> {
 // Functions are descended into too, since classes carry statics.
 const MAX_EXPORT_SEARCH_DEPTH = 3;
 
-export function findExport<T>(
-  value: unknown,
-  isMatch: (value: unknown) => value is T,
-  depth = 0,
-): T | undefined {
+export function findExport<T>(value: unknown, isMatch: (value: unknown) => value is T, depth = 0): T | undefined {
   if (isMatch(value)) return value;
   if (depth >= MAX_EXPORT_SEARCH_DEPTH) return undefined;
-  if (
-    (typeof value !== "object" && typeof value !== "function") ||
-    value === null
-  ) {
+  if ((typeof value !== 'object' && typeof value !== 'function') || value === null) {
     return undefined;
   }
 

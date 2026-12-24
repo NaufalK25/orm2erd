@@ -1,33 +1,34 @@
-import { describe, it, expect } from "vitest";
-import { structurizrEmitter } from "../../src/emitters/structurizr";
-import type { ERDModel } from "../../src/core/model";
+import { describe, expect, it } from 'vitest';
 
-describe("structurizrEmitter", () => {
-  it("renders an entity as a `element` declaration with column properties", () => {
+import type { ERDModel } from '../../src/core/model';
+import { structurizrEmitter } from '../../src/emitters/structurizr';
+
+describe('structurizrEmitter', () => {
+  it('renders an entity as a `element` declaration with column properties', () => {
     const model: ERDModel = {
       entities: [
         {
-          name: "User",
-          description: "Registered platform users.",
+          name: 'User',
+          description: 'Registered platform users.',
           fields: [
             {
-              name: "id",
-              type: "int",
-              nativeType: "SERIAL",
+              name: 'id',
+              type: 'int',
+              nativeType: 'SERIAL',
               isPrimaryKey: true,
               isNullable: false,
             },
             {
-              name: "email",
-              type: "string",
-              nativeType: "VARCHAR(255)",
+              name: 'email',
+              type: 'string',
+              nativeType: 'VARCHAR(255)',
               isUnique: true,
               isNullable: false,
             },
             {
-              name: "bio",
-              type: "string",
-              nativeType: "TEXT",
+              name: 'bio',
+              type: 'string',
+              nativeType: 'TEXT',
               isNullable: true,
             },
           ],
@@ -36,55 +37,49 @@ describe("structurizrEmitter", () => {
       relations: [],
     };
 
-    const output = structurizrEmitter.emit(model, { typeMode: "canonical" });
+    const output = structurizrEmitter.emit(model, { typeMode: 'canonical' });
 
     expect(output).toContain('workspace "ERD" {');
-    expect(output).toContain(
-      'User = element "User" "Table" "Registered platform users." "Entity" {',
-    );
-    expect(output).toContain(
-      '"column.id" "int, PK, NOT NULL (native: SERIAL)"',
-    );
-    expect(output).toContain(
-      '"column.email" "string, UNIQUE, NOT NULL (native: VARCHAR(255))"',
-    );
+    expect(output).toContain('User = element "User" "Table" "Registered platform users." "Entity" {');
+    expect(output).toContain('"column.id" "int, PK, NOT NULL (native: SERIAL)"');
+    expect(output).toContain('"column.email" "string, UNIQUE, NOT NULL (native: VARCHAR(255))"');
     expect(output).toContain('"column.bio" "string, NULL (native: TEXT)"');
   });
 
-  it("omits the native-type parenthetical in native type mode", () => {
+  it('omits the native-type parenthetical in native type mode', () => {
     const model: ERDModel = {
       entities: [
         {
-          name: "User",
-          fields: [{ name: "id", type: "int", nativeType: "SERIAL" }],
+          name: 'User',
+          fields: [{ name: 'id', type: 'int', nativeType: 'SERIAL' }],
         },
       ],
       relations: [],
     };
 
-    const output = structurizrEmitter.emit(model, { typeMode: "native" });
+    const output = structurizrEmitter.emit(model, { typeMode: 'native' });
 
     expect(output).toContain('"column.id" "SERIAL, NOT NULL"');
-    expect(output).not.toContain("native:");
+    expect(output).not.toContain('native:');
   });
 
-  it("inlines enum values and appends [] to list fields", () => {
+  it('inlines enum values and appends [] to list fields', () => {
     const model: ERDModel = {
       entities: [
         {
-          name: "Post",
+          name: 'Post',
           fields: [
             {
-              name: "status",
-              type: "enum",
-              nativeType: "post_status",
-              enumValues: ["draft", "published"],
+              name: 'status',
+              type: 'enum',
+              nativeType: 'post_status',
+              enumValues: ['draft', 'published'],
               defaultValue: "'draft'",
             },
             {
-              name: "tags",
-              type: "string",
-              nativeType: "TEXT[]",
+              name: 'tags',
+              type: 'string',
+              nativeType: 'TEXT[]',
               isList: true,
               isNullable: true,
             },
@@ -94,7 +89,7 @@ describe("structurizrEmitter", () => {
       relations: [],
     };
 
-    const output = structurizrEmitter.emit(model, { typeMode: "canonical" });
+    const output = structurizrEmitter.emit(model, { typeMode: 'canonical' });
 
     expect(output).toContain(
       '"column.status" "enum(draft, published), NOT NULL, DEFAULT \'draft\' (native: post_status)"',
@@ -102,26 +97,26 @@ describe("structurizrEmitter", () => {
     expect(output).toContain('"column.tags" "string[], NULL (native: TEXT[])"');
   });
 
-  it("only emits primaryKey/unique properties for composite groups, not single-column ones", () => {
+  it('only emits primaryKey/unique properties for composite groups, not single-column ones', () => {
     const model: ERDModel = {
       entities: [
         {
-          name: "OrderItem",
+          name: 'OrderItem',
           fields: [
-            { name: "orderId", type: "int", nativeType: "INTEGER" },
-            { name: "productId", type: "int", nativeType: "INTEGER" },
+            { name: 'orderId', type: 'int', nativeType: 'INTEGER' },
+            { name: 'productId', type: 'int', nativeType: 'INTEGER' },
           ],
-          primaryKey: ["orderId", "productId"],
-          uniques: [["orderId", "productId"]],
-          indexes: [{ fields: ["orderId"], name: "idx_order_items_order" }],
+          primaryKey: ['orderId', 'productId'],
+          uniques: [['orderId', 'productId']],
+          indexes: [{ fields: ['orderId'], name: 'idx_order_items_order' }],
         },
         {
-          name: "User",
+          name: 'User',
           fields: [
             {
-              name: "id",
-              type: "int",
-              nativeType: "SERIAL",
+              name: 'id',
+              type: 'int',
+              nativeType: 'SERIAL',
               isPrimaryKey: true,
             },
           ],
@@ -130,7 +125,7 @@ describe("structurizrEmitter", () => {
       relations: [],
     };
 
-    const output = structurizrEmitter.emit(model, { typeMode: "canonical" });
+    const output = structurizrEmitter.emit(model, { typeMode: 'canonical' });
 
     expect(output).toContain('"primaryKey" "orderId, productId"');
     expect(output).toContain('"unique.1" "orderId, productId"');
@@ -140,98 +135,94 @@ describe("structurizrEmitter", () => {
     expect(output).not.toMatch(/"primaryKey" "id"/);
   });
 
-  it("sanitizes DSL identifiers that collide with reserved keywords or contain invalid characters", () => {
+  it('sanitizes DSL identifiers that collide with reserved keywords or contain invalid characters', () => {
     const model: ERDModel = {
       entities: [
         {
-          name: "model",
-          fields: [{ name: "id", type: "int", nativeType: "INT" }],
+          name: 'model',
+          fields: [{ name: 'id', type: 'int', nativeType: 'INT' }],
         },
         {
-          name: "Post-Tag",
-          fields: [{ name: "id", type: "int", nativeType: "INT" }],
+          name: 'Post-Tag',
+          fields: [{ name: 'id', type: 'int', nativeType: 'INT' }],
         },
       ],
-      relations: [{ from: "model", to: "Post-Tag", type: "1-n" }],
+      relations: [{ from: 'model', to: 'Post-Tag', type: '1-n' }],
     };
 
-    const output = structurizrEmitter.emit(model, { typeMode: "canonical" });
+    const output = structurizrEmitter.emit(model, { typeMode: 'canonical' });
 
     expect(output).not.toMatch(/\bmodel = element/);
     expect(output).toMatch(/model_1 = element/);
     expect(output).toMatch(/Post_Tag = element/);
-    expect(output).toContain("model_1 -> Post_Tag");
+    expect(output).toContain('model_1 -> Post_Tag');
   });
 
-  it("renders relations with FK technology and cardinality tags, including self-referential", () => {
+  it('renders relations with FK technology and cardinality tags, including self-referential', () => {
     const model: ERDModel = {
       entities: [
         {
-          name: "User",
-          fields: [{ name: "id", type: "int", nativeType: "SERIAL" }],
+          name: 'User',
+          fields: [{ name: 'id', type: 'int', nativeType: 'SERIAL' }],
         },
         {
-          name: "Post",
-          fields: [{ name: "authorId", type: "int", nativeType: "INTEGER" }],
+          name: 'Post',
+          fields: [{ name: 'authorId', type: 'int', nativeType: 'INTEGER' }],
         },
         {
-          name: "Category",
-          fields: [{ name: "parentId", type: "int", nativeType: "INTEGER" }],
+          name: 'Category',
+          fields: [{ name: 'parentId', type: 'int', nativeType: 'INTEGER' }],
         },
       ],
       relations: [
         {
-          from: "User",
-          to: "Post",
-          type: "1-n",
-          fieldName: "posts",
-          fromColumn: "id",
-          toColumn: "authorId",
-          onDelete: "set null",
-          onUpdate: "cascade",
+          from: 'User',
+          to: 'Post',
+          type: '1-n',
+          fieldName: 'posts',
+          fromColumn: 'id',
+          toColumn: 'authorId',
+          onDelete: 'set null',
+          onUpdate: 'cascade',
           isFromOptional: false,
         },
         {
-          from: "Category",
-          to: "Category",
-          type: "1-n",
-          fieldName: "subcategories",
-          fromColumn: "id",
-          toColumn: "parentId",
+          from: 'Category',
+          to: 'Category',
+          type: '1-n',
+          fieldName: 'subcategories',
+          fromColumn: 'id',
+          toColumn: 'parentId',
         },
-        { from: "Post", to: "Category", type: "n-n" },
+        { from: 'Post', to: 'Category', type: 'n-n' },
       ],
     };
 
     const output = structurizrEmitter.emit(model, {
-      typeMode: "canonical",
-      relationLabelMode: "alias",
+      typeMode: 'canonical',
+      relationLabelMode: 'alias',
     });
 
     expect(output).toContain('User -> Post "1-n · posts"');
-    expect(output).toContain(
-      '"FK Post.authorId -> User.id · onDelete: set null · onUpdate: cascade"',
-    );
+    expect(output).toContain('"FK Post.authorId -> User.id · onDelete: set null · onUpdate: cascade"');
     expect(output).toContain('tags "OneToMany"');
     expect(output).toContain('tags "OneToMany,SelfReferential"');
-    expect(output).toContain(
-      '"many-to-many via an implicit join table (columns not modeled)"',
-    );
+    expect(output).toContain('"many-to-many via an implicit join table (columns not modeled)"');
     expect(output).toContain('tags "ManyToMany"');
   });
 
-  describe("nameMode", () => {
+  describe('nameMode', () => {
     const model: ERDModel = {
       entities: [
         {
-          name: "User",
-          tableName: "users",
+          name: 'User',
+          tableName: 'users',
           fields: [
             {
-              name: "fullName",
-              columnName: "full_name",
-              type: "string",
-              nativeType: "TEXT",
+              name: 'fullName',
+              columnName: 'full_name',
+              type: 'string',
+              nativeType: 'TEXT',
             },
           ],
         },
@@ -241,8 +232,8 @@ describe("structurizrEmitter", () => {
 
     it("uses the physical table/column name under 'table', keying properties by physical column name", () => {
       const output = structurizrEmitter.emit(model, {
-        typeMode: "canonical",
-        nameMode: "table",
+        typeMode: 'canonical',
+        nameMode: 'table',
       });
 
       expect(output).toContain('User = element "users"');
@@ -252,45 +243,45 @@ describe("structurizrEmitter", () => {
 
     it("adds a `model` property with the ORM name and a column alias under 'both'", () => {
       const output = structurizrEmitter.emit(model, {
-        typeMode: "canonical",
-        nameMode: "both",
+        typeMode: 'canonical',
+        nameMode: 'both',
       });
 
       expect(output).toContain('"model" "User"');
-      expect(output).toContain("alias: fullName");
+      expect(output).toContain('alias: fullName');
     });
   });
 
-  describe("caseMode", () => {
-    it("case-transforms display identifiers (entity name, column key) but never type labels, enum values, index names, or the DSL variable", () => {
+  describe('caseMode', () => {
+    it('case-transforms display identifiers (entity name, column key) but never type labels, enum values, index names, or the DSL variable', () => {
       const model: ERDModel = {
         entities: [
           {
-            name: "PostTag",
+            name: 'PostTag',
             fields: [
               {
-                name: "tagId",
-                type: "enum",
-                nativeType: "PostTagStatus",
-                enumValues: ["Active", "Archived"],
+                name: 'tagId',
+                type: 'enum',
+                nativeType: 'PostTagStatus',
+                enumValues: ['Active', 'Archived'],
               },
             ],
-            indexes: [{ fields: ["tagId"], name: "idx_PostTag_tagId" }],
+            indexes: [{ fields: ['tagId'], name: 'idx_PostTag_tagId' }],
           },
         ],
         relations: [],
       };
 
       const output = structurizrEmitter.emit(model, {
-        typeMode: "canonical",
-        caseMode: "snake",
+        typeMode: 'canonical',
+        caseMode: 'snake',
       });
 
       // Display identifiers respect caseMode.
       expect(output).toContain('element "post_tag"');
       expect(output).toContain('"column.tag_id"');
       // Enum member values and the enum's native type are never transformed.
-      expect(output).toContain("enum(Active, Archived)");
+      expect(output).toContain('enum(Active, Archived)');
       // Index names aren't entity/field/enum-type identifiers. Left as-is,
       // matching DBML's `name:` handling.
       expect(output).toContain('"index.idx_PostTag_tagId"');
@@ -301,13 +292,13 @@ describe("structurizrEmitter", () => {
     });
   });
 
-  it("always includes the static views/styles block", () => {
+  it('always includes the static views/styles block', () => {
     const model: ERDModel = { entities: [], relations: [] };
 
-    const output = structurizrEmitter.emit(model, { typeMode: "canonical" });
+    const output = structurizrEmitter.emit(model, { typeMode: 'canonical' });
 
     expect(output).toContain('custom "ERD" "ERD"');
-    expect(output).toContain("autoLayout lr");
+    expect(output).toContain('autoLayout lr');
     expect(output).toContain('element "Entity" {');
     expect(output).toContain('relationship "OneToOne" {');
   });

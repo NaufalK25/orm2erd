@@ -1,4 +1,4 @@
-import type { ORMName } from "../core/orm";
+import type { ORMName } from '../core/orm';
 
 export interface DetectResult {
   found: boolean;

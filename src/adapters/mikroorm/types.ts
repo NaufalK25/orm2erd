@@ -3,8 +3,7 @@
 // runtime, since its .d.ts is wrong in places (see `getAll` and
 // `EntityProperty.type` below).
 
-export type MikroOrmReferenceKind =
-  "scalar" | "1:1" | "1:m" | "m:1" | "m:n" | "embedded";
+export type MikroOrmReferenceKind = 'scalar' | '1:1' | '1:m' | 'm:1' | 'm:n' | 'embedded';
 
 export interface MikroOrmIndexOrUnique {
   properties?: string | string[];

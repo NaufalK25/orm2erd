@@ -49,7 +49,7 @@ export interface SequelizeAttribute {
 // here; `otherKey` only exists on `BelongsToMany`
 // (`sequelize/types/associations/belongs-to-many.d.ts`).
 export interface SequelizeAssociation {
-  associationType: "HasOne" | "BelongsTo" | "HasMany" | "BelongsToMany";
+  associationType: 'HasOne' | 'BelongsTo' | 'HasMany' | 'BelongsToMany';
   foreignKey: string;
   otherKey?: string; // BelongsToMany only: the join column for the *other* model
   target: { name: string };
@@ -106,7 +106,7 @@ export interface RelationSide {
   modelName: string;
   relatedModel: string;
   fieldName?: string;
-  associationType: SequelizeAssociation["associationType"];
+  associationType: SequelizeAssociation['associationType'];
   foreignKey: string;
   throughModel?: string; // BelongsToMany only: the junction model's name
 }

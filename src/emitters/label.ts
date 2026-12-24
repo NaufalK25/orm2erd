@@ -1,23 +1,20 @@
-import type { ERDModel, Relation } from "../core/model";
-import type { RelationLabelMode } from "../core/format";
-import type { NameResolver } from "./names";
+import type { RelationLabelMode } from '../core/format';
+import type { ERDModel, Relation } from '../core/model';
+import type { NameResolver } from './names';
 
 /**
  * Edge label for a relation. In "both" mode the FK column is appended when it
  * differs from the alias, so two FKs between the same pair don't render
  * identical labels; "alias"/"column" pin it to one.
  */
-export function relationLabel(
-  rel: Relation,
-  mode: RelationLabelMode = "both",
-): string {
+export function relationLabel(rel: Relation, mode: RelationLabelMode = 'both'): string {
   const { fieldName, toColumn } = rel;
-  if (mode === "alias") return fieldName ?? toColumn ?? "";
-  if (mode === "column") return toColumn ?? fieldName ?? "";
+  if (mode === 'alias') return fieldName ?? toColumn ?? '';
+  if (mode === 'column') return toColumn ?? fieldName ?? '';
   if (fieldName && toColumn && fieldName !== toColumn) {
     return `${fieldName} (${toColumn})`;
   }
-  return fieldName ?? toColumn ?? "";
+  return fieldName ?? toColumn ?? '';
 }
 
 /**
@@ -29,12 +26,10 @@ export function resolveRelationLabel(
   model: ERDModel,
   rel: Relation,
   names: NameResolver,
-  mode: RelationLabelMode = "both",
+  mode: RelationLabelMode = 'both',
 ): string {
-  const toEntity = model.entities.find((e) => e.name === rel.to);
-  const fieldName = rel.fieldName
-    ? names.applyCase(rel.fieldName)
-    : rel.fieldName;
+  const toEntity = model.entities.find(e => e.name === rel.to);
+  const fieldName = rel.fieldName ? names.applyCase(rel.fieldName) : rel.fieldName;
   const toColumn = rel.toColumn
     ? toEntity
       ? names.fieldIdByName(toEntity, rel.toColumn)

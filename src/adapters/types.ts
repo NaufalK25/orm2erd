@@ -1,5 +1,5 @@
-import { ERDModel } from "../core/model";
-import type { ORMName } from "../core/orm";
+import { ERDModel } from '../core/model';
+import type { ORMName } from '../core/orm';
 
 export interface ResolvedEntry {
   path: string;
