@@ -201,7 +201,7 @@ async function resolveChoice<T extends string>(
 ): Promise<T> {
   if (opt) return opt;
   if (!interactive) return initialValue;
-  return orExit(
+  return orExit<T>(
     await select<T>({
       message: `${icon("🏷️ ")}${message}`,
       // clack's Option<T> is a conditional type TS can't resolve for a generic T.

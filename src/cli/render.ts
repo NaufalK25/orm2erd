@@ -13,12 +13,14 @@ export function icon(symbol: string, fallback = ""): string {
 
 // Unwraps a clack prompt result, exiting cleanly on Ctrl+C instead of
 // letting the cancel symbol leak into the rest of the pipeline.
-export function orExit<T>(value: T | symbol): T {
+// Exclude is needed because clack types its cancel value as a `unique symbol`,
+// which TS infers into T instead of matching it against the plain `symbol`.
+export function orExit<T>(value: T | symbol): Exclude<T, symbol> {
   if (isCancel(value)) {
     cancel(pc.red(`${icon("🚫", "x")}Cancelled.`));
     process.exit(0);
   }
-  return value;
+  return value as Exclude<T, symbol>;
 }
 
 // Renders one side of a "change" row: the prefix and changed words in yellow
